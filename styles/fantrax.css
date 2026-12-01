@@ -4042,3 +4042,8 @@ iframe[id^="google_ads"],
 .fx-merged ultimate-table [data-fx-opp] {
   display: none !important;
 }
+/* Roster: hide the new "My Team Settings" gear */
+pill-group[label="My Team Settings"],
+league-team-select .league-team-select__settings {
+  display: none !important;
+}
