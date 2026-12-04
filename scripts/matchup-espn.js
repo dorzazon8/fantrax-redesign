@@ -115,19 +115,17 @@
   };
 
   // The content stays hidden (CSS, until fx-ready) while Fantrax and the other matchup scripts are still filling it in:
-  // Summary selected, the games row and the shooting splits loaded and, with Projected on, the projection applied.
+  // Summary selected, the games row and the shooting splits loaded.
   // A user's own pick or the end of the default window reveals it regardless.
   const contentReady = () => {
     if (!defaulting()) return true;
     const games = document.querySelector(`${ROOT} .fx-games`);
-    const projectedOn = document.querySelector(`${ROOT} pill-group[aria-label="Projected"] button`)?.getAttribute('aria-checked') === 'true';
     return (
       isSummary() &&
       !!document.querySelector(`${ROOT} .league-livescoring-summary__row`) &&
       !root().classList.contains('fx-loading') &&
       !!games &&
-      [...games.children].every((side) => side.childElementCount > 0) &&
-      (!projectedOn || !!document.querySelector(`${ROOT} [data-fx-proj]`))
+      [...games.children].every((side) => side.childElementCount > 0)
     );
   };
 
@@ -335,7 +333,7 @@
     });
   };
 
-  // Day | Week switch of the team tabs, in the filters grid next to the Projected toggle
+  // Day | Week switch of the team tabs, in the filters grid
   const RANGES = { day: 'Day', week: 'Week' };
 
   const ensureRange = () => {

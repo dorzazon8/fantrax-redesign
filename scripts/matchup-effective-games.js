@@ -95,17 +95,20 @@
 
   const compute = async (id, date) => {
     const teamIds = id.split('_');
-    const [period] = await call([stats(id, { sppId: '-1', viewType: '2', ...(date && { date }) })]);
+    const needBase = base == null;
+    const [[period], [first], [current]] = await Promise.all([
+      call([stats(id, { sppId: '-1', viewType: '2', ...(date && { date }) })]),
+      needBase ? call([roster(teamIds[0], { period: '1' })]) : [],
+      call([roster(teamIds[0], {})]),
+    ]);
     const bounds = periodBounds(period?.displayPeriod);
     if (!bounds) return null;
-    if (base == null) {
-      const [first] = await call([roster(teamIds[0], { period: '1' })]);
+    if (needBase) {
       const start = first?.displayedSelections?.displayedStartDate;
       if (!start) return null;
       const d = new Date(start);
       base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
     }
-    const [current] = await call([roster(teamIds[0], {})]);
     const today = Number(current?.displayedSelections?.displayedPeriod);
     const dayOf = (t) => Math.round((t - base) / DAY_MS) + 1;
     const days = [];

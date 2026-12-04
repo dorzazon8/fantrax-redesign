@@ -57,7 +57,7 @@ player-game-info mark:not(.fx-hide-pill) i:nth-of-type(3)::after {
   content: "R";
 }
 
-/* Matchup header: hide the orange Day score and the grey projected score (use the Projected toggle instead) */
+/* Matchup header: hide the orange Day score and the grey projected score */
 .scoring-header__score-primary--alt,
 .scoring-header__score-secondary {
   display: none !important;
@@ -268,7 +268,7 @@ app-league-livescoring:not(.fx-ready) section.content__main__rows::after {
   display: none !important;
 }
 
-/* Date row: "<  Tue, Oct 20  >". Projected (left) and Day | Week (right) share the row below it.
+/* Date row: "<  Tue, Oct 20  >". Day | Week (right) sits in the row below it.
    The app- prefix beats Fantrax's own, later-loaded `display: flex` rule. */
 app-league-livescoring .livescoring-mobile-filters {
   display: grid;
@@ -293,8 +293,9 @@ app-league-livescoring .livescoring-mobile-filters {
   border-bottom: 1px solid rgba(0, 0, 0, 0.1);
   background: #fff;
 }
+/* the Projected toggle: Fantrax's projections are unreliable */
 .livescoring-mobile-filters > .livescoring-mobile-filters__row:first-child {
-  grid-area: proj;
+  display: none !important;
 }
 .livescoring-mobile-filters pill-group[aria-label="Timeframes"] {
   grid-area: tf;
@@ -316,22 +317,6 @@ app-league-livescoring .livescoring-mobile-filters {
 .livescoring-mobile-filters .mat-mdc-select-arrow-wrapper,
 .livescoring-mobile-filters pill-group[aria-label="Timeframes"] > label {
   display: none !important;
-}
-.livescoring-mobile-filters pill-group[aria-label="Projected"] {
-  flex-direction: row;
-  align-items: center;
-  gap: 8px;
-}
-.livescoring-mobile-filters pill-group[aria-label="Projected"] > label {
-  position: static !important;
-  inset: auto !important;
-  transform: none !important;
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
 }
 .livescoring-mobile-filters pill-group > nav {
   margin: 0;
@@ -415,7 +400,7 @@ app-league-livescoring .livescoring-mobile-filters {
   visibility: visible;
 }
 
-/* Summary: no Day | Week switch, so Projected shares the period row: toggle on the left, period in the space left */
+/* Summary: no Day | Week switch, the period takes the whole row */
 app-league-livescoring .livescoring-mobile-filters.fx-summary {
   grid-template-columns: auto 1fr;
   grid-template-areas: "proj date";
@@ -539,6 +524,21 @@ app-league-livescoring headline h4 span {
   padding: 0 12px;
 }
 .livescoring-swipe-matchups__item {
+  background: #f1f1f3 !important;
+  border: 2px solid transparent !important;
+  box-shadow: none !important;
+  color: var(--fx-ink);
+}
+.livescoring-swipe-matchups__item.current {
+  background: #fff !important;
+  border-color: var(--fx-ink) !important;
+}
+.livescoring-swipe-matchups__item h3,
+.livescoring-swipe-matchups__item header {
+  font-family: var(--fx-num-font);
+  font-weight: 700;
+  font-size: 1.7rem;
+}
 .livescoring-swipe-matchups__item {
   height: auto !important;
   min-height: var(--button--md);
@@ -570,21 +570,6 @@ app-league-livescoring headline h4 span {
 }
 .livescoring-swipe-matchups__item.current .fx-chip-abb {
   color: var(--fx-ink);
-}
-  background: #f1f1f3 !important;
-  border: 2px solid transparent !important;
-  box-shadow: none !important;
-  color: var(--fx-ink);
-}
-.livescoring-swipe-matchups__item.current {
-  background: #fff !important;
-  border-color: var(--fx-ink) !important;
-}
-.livescoring-swipe-matchups__item h3,
-.livescoring-swipe-matchups__item header {
-  font-family: var(--fx-num-font);
-  font-weight: 700;
-  font-size: 1.7rem;
 }
 .livescoring-swipe-matchups__item mark {
   color: var(--fx-muted) !important;
@@ -629,11 +614,6 @@ app-league-livescoring headline h4 span {
 }
 .livescoring-mobile-filters .mat-mdc-form-field-icon-suffix > button {
   color: #1a56c4;
-}
-.livescoring-mobile-filters pill-group[aria-label="Projected"] > label {
-  color: var(--fx-muted);
-  font-size: 1.3rem;
-  font-weight: 500;
 }
 
 /* The tables' column headers stick right under the score row */
@@ -1064,9 +1044,6 @@ app-league-livescoring ultimate-table.scoring-table-detailed__last > header::bef
 }
 .fx-merged ultimate-table > header::before {
   content: "Players";
-}
-.livescoring-mobile-filters pill-group[aria-label="Projected"] > label {
-  align-self: center !important;
 }
 /* The "On court" legend under the tables carries no information */
 app-league-livescoring league-livescoring-legend {

@@ -13,6 +13,9 @@
   const FORGET_MS = 120000;
   const DEBOUNCE_MS = 300;
   const METHOD = 'getLiveScoringStats';
+  // The other scripts of this userscript read rosters with the same few requests; those are shared too (but never
+  // Fantrax's own roster requests, which must see a lineup change right away)
+  const SHARED = new Set([METHOD, 'getTeamRosterInfo']);
   // [mainView, viewType]: Summary uses the Period view, the team tabs the Day (1) and Period (2) views
   const VIEWS = [
     ['SUMMARY', '2'],
@@ -30,7 +33,9 @@
     if (!url || !/\/fxpa\/req/.test(url) || typeof init?.body !== 'string') return null;
     try {
       const body = JSON.parse(init.body);
-      if (!body.msgs?.some((m) => m.method === METHOD)) return null;
+      if (!body.msgs?.length) return null;
+      const stats = body.msgs.some((m) => m.method === METHOD);
+      if (!stats && ('tz' in body || !body.msgs.every((m) => SHARED.has(m.method)))) return null;
       return { url, body, init };
     } catch {
       return null;
