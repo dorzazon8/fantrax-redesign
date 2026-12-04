@@ -539,6 +539,38 @@ app-league-livescoring headline h4 span {
   padding: 0 12px;
 }
 .livescoring-swipe-matchups__item {
+.livescoring-swipe-matchups__item {
+  height: auto !important;
+  min-height: var(--button--md);
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+.livescoring-swipe-matchups__team header {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.livescoring-swipe-matchups__team:first-child header {
+  align-items: flex-start;
+}
+.livescoring-swipe-matchups__team:last-child header {
+  align-items: flex-end;
+}
+.livescoring-swipe-matchups .fx-chip-abb {
+  max-width: 9ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  color: var(--fx-muted);
+}
+.livescoring-swipe-matchups__item.current .fx-chip-abb {
+  color: var(--fx-ink);
+}
   background: #f1f1f3 !important;
   border: 2px solid transparent !important;
   box-shadow: none !important;
