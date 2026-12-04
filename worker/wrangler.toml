@@ -1,0 +1,13 @@
+name = "fantrax-scheduler"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+[durable_objects]
+bindings = [
+  { name = "SCHEDULER", class_name = "TxScheduler" }
+]
+
+# Workers Free plan uses SQLite-backed Durable Objects (new_sqlite_classes)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TxScheduler"]
