@@ -293,8 +293,11 @@ app-league-livescoring .livescoring-mobile-filters {
   border-bottom: 1px solid rgba(0, 0, 0, 0.1);
   background: #fff;
 }
-/* the Projected toggle: Fantrax's projections are unreliable */
 .livescoring-mobile-filters > .livescoring-mobile-filters__row:first-child {
+  grid-area: proj;
+}
+/* Fantrax's projections are unreliable */
+.livescoring-mobile-filters pill-group[aria-label="Projected"] {
   display: none !important;
 }
 .livescoring-mobile-filters pill-group[aria-label="Timeframes"] {
