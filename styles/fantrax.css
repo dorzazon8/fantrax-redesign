@@ -138,7 +138,7 @@ figure.scorer__image {
   background: #dbeafe;
 }
 /* Fantrax's own injury flag is redundant once the badge is shown */
-scorer:has(.fx-inj) [class*="scorer-icon--INJ"] {
+scorer[data-fx-inj] [class*="scorer-icon--INJ"] {
   display: none !important;
 }
 /* Matchup tables: no news icon next to the player (hidden, not removed: scripts/injury-badge.js reads its tooltip) */

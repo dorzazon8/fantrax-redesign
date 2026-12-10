@@ -51,7 +51,18 @@
     });
   };
 
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  // Only the nav bar matters (which button is current); watching the whole page forced a layout on every list update
+  const navObserver = new MutationObserver(schedule);
+  let watched = null;
+  const attach = () => {
+    const nav = document.querySelector('nav-mobile-menu');
+    if (!nav || nav === watched) return;
+    watched = nav;
+    navObserver.disconnect();
+    navObserver.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  };
+  attach();
+  setInterval(attach, 500);
   window.addEventListener('resize', schedule);
   setInterval(schedule, 1000);
   sync();

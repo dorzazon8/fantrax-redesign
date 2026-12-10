@@ -132,12 +132,17 @@
         letter = refined.status ?? 'Q';
         if (refined.news) text += `\n${refined.news}`;
       }
-      wanted.set(photo, { letter, text });
+      wanted.set(photo, { letter, text, scorer });
     }
 
     for (const badge of document.querySelectorAll('.fx-inj')) {
       if (!wanted.has(badge.parentElement)) badge.remove();
     }
+
+    // Marks the scorers that show a badge, so CSS can hide Fantrax's own flag without an expensive :has() selector
+    const flagged = new Set([...wanted.values()].map((w) => w.scorer));
+    for (const el of document.querySelectorAll('scorer[data-fx-inj]')) if (!flagged.has(el)) el.removeAttribute('data-fx-inj');
+    for (const el of flagged) if (!el.hasAttribute('data-fx-inj')) el.setAttribute('data-fx-inj', '');
 
     for (const [photo, { letter, text }] of wanted) {
       let badge = photo.querySelector(':scope > .fx-inj');

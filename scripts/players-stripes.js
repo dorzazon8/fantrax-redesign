@@ -6,17 +6,38 @@
 
   const ROOT = ':is(app-league-players, app-league-warriors)';
 
-  const sync = () => {
-    for (const row of document.querySelectorAll(`${ROOT} .i-table__body .i-table__row`)) {
-      const top = parseFloat(row.style.top);
-      const height = parseFloat(row.style.height);
-      if (!(height > 0) || Number.isNaN(top)) continue;
-      const alt = Math.floor(top / height) % 2 === 1;
-      if (row.hasAttribute('data-fx-alt') !== alt) row.toggleAttribute('data-fx-alt', alt);
-    }
+  const tag = (row) => {
+    const top = parseFloat(row.style.top);
+    const height = parseFloat(row.style.height);
+    if (!(height > 0) || Number.isNaN(top)) return;
+    const alt = Math.floor(top / height) % 2 === 1;
+    if (row.hasAttribute('data-fx-alt') !== alt) row.toggleAttribute('data-fx-alt', alt);
   };
 
-  // Runs as a microtask so the stripes are right before the next paint
-  new MutationObserver(sync).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
-  sync();
+  // Only the rows that were added or moved are looked at, in a microtask so the stripes are right before the next paint
+  const observer = new MutationObserver((records) => {
+    for (const r of records) {
+      const row = r.type === 'attributes' ? r.target : null;
+      if (row?.classList?.contains('i-table__row')) tag(row);
+      for (const n of r.addedNodes) {
+        if (n.nodeType !== 1) continue;
+        if (n.classList.contains('i-table__row')) tag(n);
+        else for (const inner of n.querySelectorAll?.('.i-table__row') ?? []) tag(inner);
+      }
+    }
+  });
+
+  let watched = null;
+  const attach = () => {
+    const body = document.querySelector(`${ROOT} .i-table__body`);
+    if (!body || body === watched) return;
+    watched = body;
+    observer.disconnect();
+    observer.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+    for (const row of body.querySelectorAll('.i-table__row')) tag(row);
+  };
+
+  // The list is created and replaced by Fantrax's router, so look for it now and then
+  setInterval(attach, 500);
+  attach();
 })();
