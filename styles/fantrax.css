@@ -736,6 +736,9 @@ app-league-livescoring {
   display: flex;
   gap: 10px;
 }
+.fx-games > .fx-pending {
+  opacity: 0.4;
+}
 .fx-games i {
   font-style: normal;
   font-weight: 700;

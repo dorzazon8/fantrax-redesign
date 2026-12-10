@@ -115,7 +115,7 @@
   };
 
   // The content stays hidden (CSS, until fx-ready) while Fantrax and the other matchup scripts are still filling it in:
-  // Summary selected, the games row and the shooting splits loaded.
+  // Summary selected and the games row in place (its numbers follow as soon as they are known).
   // A user's own pick or the end of the default window reveals it regardless.
   const contentReady = () => {
     if (!defaulting()) return true;
@@ -124,8 +124,7 @@
       isSummary() &&
       !!document.querySelector(`${ROOT} .league-livescoring-summary__row`) &&
       !root().classList.contains('fx-loading') &&
-      !!games &&
-      [...games.children].every((side) => side.childElementCount > 0)
+      !!games // its numbers may still be loading: the row shows a placeholder of the same size meanwhile
     );
   };
 
@@ -316,7 +315,10 @@
       const settled = window.__fxEffSettled === key;
       const raw = settled ? window.__fxGames?.[teamId] : null;
       const side = bar.children[i];
-      const items = info && (raw || settled) ? [[info[0], raw?.played, 'played'], [raw?.leftEff ?? info[2], raw?.left, 'left']] : [];
+      const known = info && (raw || settled) ? [[info[0], raw?.played, 'played'], [raw?.leftEff ?? info[2], raw?.left, 'left']] : [];
+      // Until the numbers are known the row keeps its size with dashes, so nothing moves when they arrive
+      const items = known.length ? known : [['–', undefined, 'played'], ['–', undefined, 'left']];
+      side.classList.toggle('fx-pending', !known.length);
       const text = items.map((item) => item.join('/')).join('|');
       if (side.dataset.fxText === text) return;
       side.dataset.fxText = text;

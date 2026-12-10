@@ -5,7 +5,9 @@
 //   leftEff = the most of those that fit the active slots by position (maximum bipartite matching)
 // Today, players whose game already started keep their slot; only the other slots can still be filled by players
 // whose game has not started yet. Future days assume the lineup gets set optimally.
-// Rosters (slots, eligibility, who has a game) come from getTeamRosterInfo for each remaining day.
+// Upcoming days come from one "Schedule - Week" call per team (the roster with each player's opponent per day: slots,
+// eligibility and who has a game); finished days need one roster call per day, which never changes once the day is over,
+// so those results are kept (also across visits).
 (() => {
   if (window.__fxEffGames) return;
   window.__fxEffGames = true;
@@ -64,24 +66,47 @@
     return n;
   };
 
-  // started: Set of scorer ids whose game is live or over (today only); null on other days
-  const effective = (data, started) => {
-    const rows = data?.tables?.[0]?.rows ?? [];
-    const header = data?.tables?.[0]?.header?.cells ?? [];
+  // One day of a team's schedule view: dayIdx = the day's column. started: Set of scorer ids whose game is live or over
+  // (today only); null on other days
+  const effective = (rows, dayIdx, started) => {
     const slots = [];
     const players = [];
     for (const row of rows) {
-      if (row.statusId === '1') {
-        const id = row.scorer?.scorerId;
-        if (!started || !id || !started.has(id)) slots.push(row.posId);
-      }
       const id = row.scorer?.scorerId;
-      if (!id || (row.statusId !== '1' && row.statusId !== '2') || (started && started.has(id))) continue;
-      const offset = header.length - row.cells.length;
-      if (String(row.cells[-offset]?.content ?? '').trim() === '') continue;
+      if (!id) continue;
+      if (row.statusId === '1' && !(started && started.has(id))) slots.push(row.posId);
+      if ((row.statusId !== '1' && row.statusId !== '2') || (started && started.has(id))) continue;
+      if (String(row.cells[dayIdx]?.content ?? '').trim() === '') continue;
       players.push(new Set(row.eligiblePosIds ?? []));
     }
     return { eff: matching(players, slots), raw: players.length };
+  };
+
+  // "Thu 12/10" -> UTC midnight of that date; the year is the one that puts it closest to today
+  const labelDate = (key, now) => {
+    const m = String(key).match(/(\d{1,2})\/(\d{1,2})/);
+    if (!m) return null;
+    const year = new Date(now).getUTCFullYear();
+    const cands = [year - 1, year, year + 1].map((y) => Date.UTC(y, +m[1] - 1, +m[2]));
+    return cands.sort((a, b) => Math.abs(a - now) - Math.abs(b - now))[0];
+  };
+
+  // Finished days never change: the number of players who played, per team and day, is kept for good
+  const PLAYED_KEY = 'fx-played:';
+  const playedMemo = new Map();
+  const playedKey = (t, n) => `${PLAYED_KEY}${leagueId()}:${t}:${n}`;
+  const playedStored = (t, n) => {
+    const k = playedKey(t, n);
+    if (playedMemo.has(k)) return playedMemo.get(k);
+    const v = localStorage.getItem(k);
+    return v == null ? null : Number(v);
+  };
+  const playedStore = (t, n, v) => {
+    const k = playedKey(t, n);
+    playedMemo.set(k, v);
+    try {
+      localStorage.setItem(k, String(v));
+    } catch {}
   };
 
   // Roster players (not IR) who played on a day: GP > 0 in that day's stats
@@ -93,13 +118,15 @@
     ).length;
   };
 
+  const schedule = (teamId) => ({ method: 'getTeamRosterInfo', data: { leagueId: leagueId(), scoringCategoryType: '1', teamId, view: 'SCHEDULE_PERIOD' } });
+
   const compute = async (id, date) => {
     const teamIds = id.split('_');
     const needBase = base == null;
-    const [[period], [first], [current]] = await Promise.all([
+    const [[period], [first], ...sched] = await Promise.all([
       call([stats(id, { sppId: '-1', viewType: '2', ...(date && { date }) })]),
       needBase ? call([roster(teamIds[0], { period: '1' })]) : [],
-      call([roster(teamIds[0], {})]),
+      ...teamIds.map((t) => call([schedule(t)])),
     ]);
     const bounds = periodBounds(period?.displayPeriod);
     if (!bounds) return null;
@@ -109,37 +136,48 @@
       const d = new Date(start);
       base = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
     }
-    const today = Number(current?.displayedSelections?.displayedPeriod);
+    const today = Number(sched[0]?.[0]?.displayedSelections?.displayedPeriod);
     const dayOf = (t) => Math.round((t - base) / DAY_MS) + 1;
-    const days = [];
-    for (let n = Math.max(today, dayOf(bounds[0])); n <= dayOf(bounds[1]); n++) days.push(n);
+    const todayDate = base + (today - 1) * DAY_MS;
 
     const games = {};
     teamIds.forEach((t) => (games[t] = { played: 0, left: 0, leftEff: 0 }));
     const past = [];
-    for (let n = dayOf(bounds[0]); n <= Math.min(today, dayOf(bounds[1])); n++) past.push(n);
+    for (let n = dayOf(bounds[0]); n <= Math.min(today, dayOf(bounds[1])); n++) if (n === today || teamIds.some((t) => playedStored(t, n) == null)) past.push(n);
+    const needToday = today >= dayOf(bounds[0]) && today <= dayOf(bounds[1]);
     const msgs = [];
-    if (days.length) msgs.push(stats(id, { sppId: '0', viewType: '1', date: isoDay(base + (days[0] - 1) * DAY_MS) }));
-    for (const n of days) for (const t of teamIds) msgs.push(roster(t, { period: String(n) }));
+    if (needToday) msgs.push(stats(id, { sppId: '0', viewType: '1', date: isoDay(todayDate) }));
     for (const n of past) for (const t of teamIds) msgs.push(roster(t, { period: String(n), timeframeTypeCode: 'BY_PERIOD' }));
-    if (!msgs.length) return { at: Date.now(), games };
-    const res = await call(msgs);
-    const live = days.length ? res.shift() : null;
-    const upcoming = res.splice(0, days.length * teamIds.length);
-    days.forEach((n, i) => {
-      teamIds.forEach((t, j) => {
+    const res = msgs.length ? await call(msgs) : [];
+    const live = needToday ? res.shift() : null;
+
+    // Remaining games: every column of the schedule that falls in the matchup, from today on
+    teamIds.forEach((t, j) => {
+      const table = sched[j]?.[0]?.tables?.[0];
+      const rows = table?.rows ?? [];
+      (table?.header?.cells ?? []).forEach((cell, idx) => {
+        const day = labelDate(cell.key || cell.shortName, todayDate);
+        if (day == null || day < Math.max(todayDate, bounds[0]) || day > bounds[1]) return;
         let started = null;
-        if (n === days[0] && n === today) {
+        if (day === todayDate) {
           started = new Set();
           const map = live?.statsPerTeam?.allTeamsStats?.[t]?.ACTIVE?.gameStatusMap ?? {};
           for (const [pid, status] of Object.entries(map)) if (status.split('|')[2] !== '1') started.add(pid);
         }
-        const { eff, raw } = effective(upcoming[i * teamIds.length + j], started);
+        const { eff, raw } = effective(rows, idx, started);
         games[t].leftEff += eff;
         games[t].left += raw;
       });
     });
-    past.forEach((n, i) => teamIds.forEach((t, j) => (games[t].played += playedCount(res[i * teamIds.length + j]))));
+    const todayPlayed = {};
+    past.forEach((n, i) =>
+      teamIds.forEach((t, j) => {
+        const v = playedCount(res[i * teamIds.length + j]);
+        if (n === today) todayPlayed[t] = v; // today is still changing: never kept
+        else playedStore(t, n, v);
+      }),
+    );
+    for (let n = dayOf(bounds[0]); n <= Math.min(today, dayOf(bounds[1])); n++) teamIds.forEach((t) => (games[t].played += n === today ? todayPlayed[t] ?? 0 : playedStored(t, n) ?? 0));
     return { at: Date.now(), games };
   };
 
