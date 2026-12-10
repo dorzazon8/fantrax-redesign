@@ -836,11 +836,11 @@ app-league-livescoring ultimate-table td a {
   initial-value: 42px;
 }
 app-league-team-roster,
-app-league-players {
+:is(app-league-players, app-league-warriors) {
   transition: --fx-sticky-w 0.25s ease, --fx-photo 0.25s ease;
 }
 app-league-team-roster[data-fx-compact],
-app-league-players[data-fx-compact] {
+:is(app-league-players, app-league-warriors)[data-fx-compact] {
   --fx-sticky-w: 126px;
   --fx-photo: 0px;
 }
@@ -849,12 +849,12 @@ app-league-livescoring[data-fx-compact] ultimate-table {
   --fx-photo: 0px;
 }
 app-league-team-roster .scorer__image,
-app-league-players .scorer__image,
+:is(app-league-players, app-league-warriors) .scorer__image,
 app-league-livescoring ultimate-table .scorer__image {
   transition: opacity 0.2s ease;
 }
 app-league-team-roster[data-fx-compact] .scorer__image,
-app-league-players[data-fx-compact] .scorer__image,
+:is(app-league-players, app-league-warriors)[data-fx-compact] .scorer__image,
 app-league-livescoring[data-fx-compact] ultimate-table .scorer__image {
   opacity: 0;
 }
@@ -950,7 +950,7 @@ app-league-livescoring ultimate-table > section > ._ut__content td {
 }
 /* Column header labels in bold on the roster, Players and matchup team tables (not the Summary) */
 app-league-team-roster .i-table__header > *,
-app-league-players .i-table__header > *,
+:is(app-league-players, app-league-warriors) .i-table__header > *,
 app-league-livescoring ultimate-table > header th,
 app-league-livescoring ultimate-table > header th a,
 app-league-livescoring ultimate-table > header::before {
@@ -1209,7 +1209,7 @@ fx-nav {
 /* The page background shows around the floating pill */
 body:not(.theme--dark) app-root:has(app-league-livescoring),
 body:not(.theme--dark) app-root:has(app-league-team-roster),
-body:not(.theme--dark) app-root:has(app-league-players) {
+body:not(.theme--dark) app-root:has(:is(app-league-players, app-league-warriors)) {
   background: #fff;
 }
 
@@ -1745,20 +1745,20 @@ app-league-team-roster [data-fx-pair][data-fx-empty]::after {
 
 /* ===== Players page: same rules as the roster page (generated from them) ===== */
 /* ===== Roster page: same palette + type as the matchup screen ===== */
-html:has(app-league-players),
-body:has(app-league-players) {
+html:has(:is(app-league-players, app-league-warriors)),
+body:has(:is(app-league-players, app-league-warriors)) {
   background: #fff;
 }
-app-league-players {
+:is(app-league-players, app-league-warriors) {
   padding-left: 0;
   padding-right: 0;
   background: #fff;
 }
-app-league-players headline {
+:is(app-league-players, app-league-warriors) headline {
   padding: 0 56px 0 16px; /* room for the options button in the top right corner */
 }
 /* One row, like the matchup page: small title on the left, season + league name right-aligned */
-app-league-players headline .fx-headline__rows {
+:is(app-league-players, app-league-warriors) headline .fx-headline__rows {
   display: flex;
   flex: 1;
   flex-direction: row;
@@ -1767,7 +1767,7 @@ app-league-players headline .fx-headline__rows {
   min-width: 0;
   gap: 1rem;
 }
-app-league-players headline h2 {
+:is(app-league-players, app-league-warriors) headline h2 {
   flex: none;
   margin: 0;
   color: var(--fx-ink);
@@ -1777,7 +1777,7 @@ app-league-players headline h2 {
   letter-spacing: 0.01em;
   text-transform: uppercase;
 }
-app-league-players headline h4 {
+:is(app-league-players, app-league-warriors) headline h4 {
   display: flex;
   flex: 0 1 auto;
   min-width: 0;
@@ -1787,36 +1787,50 @@ app-league-players headline h4 {
   margin: 0;
   white-space: nowrap;
 }
-app-league-players headline h4,
-app-league-players headline h4 span {
+:is(app-league-players, app-league-warriors) headline h4,
+:is(app-league-players, app-league-warriors) headline h4 span {
   color: var(--fx-muted) !important;
   font-size: 1.3rem;
   font-weight: 500;
 }
-app-league-players headline h4 span {
+:is(app-league-players, app-league-warriors) headline h4 span {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-app-league-players .fx-headline__filters button {
+:is(app-league-players, app-league-warriors) .fx-headline__filters button {
   background: #f1f1f3;
   color: var(--fx-ink);
 }
-app-league-players section.content__main {
+:is(app-league-players, app-league-warriors) section.content__main {
   gap: 10px;
 }
 /* Team picker: flat {
   margin: 0 12px;
 }
+/* The filters and Trending scroll away with the page, then the player list fills the whole screen
+   (Fantrax pins the block to the viewport and leaves the list only what is left below the filters) */
+app-league-warriors .league-warriors__screen {
+  position: static !important;
+  height: auto !important;
+}
+/* One scroll: the list is pinned and only scrolls sideways itself; scripts/players-scroll.js drives it from the page scroll */
+app-league-warriors league-warriors-stats-table {
+  position: sticky !important;
+  top: 0;
+  z-index: 2;
+  flex: none !important;
+  height: calc(100dvh - 24px) !important;
+}
 /* Tabs: ESPN-style underline */
-app-league-players .fx-layout__pane--tab-group {
+:is(app-league-players, app-league-warriors) .fx-layout__pane--tab-group {
   margin: 0 12px;
   padding: 0;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
 }
-app-league-players .tabs__item {
+:is(app-league-players, app-league-warriors) .tabs__item {
   border-radius: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
@@ -1825,13 +1839,13 @@ app-league-players .tabs__item {
   font-weight: 600;
   border-bottom: 2px solid transparent;
 }
-app-league-players .tabs__item--selected {
+:is(app-league-players, app-league-warriors) .tabs__item--selected {
   color: var(--fx-ink);
   font-weight: 700;
   border-bottom-color: var(--fx-navy);
 }
-app-league-players .swipeboard__arrow,
-app-league-players .tab-icon {
+:is(app-league-players, app-league-warriors) .swipeboard__arrow,
+:is(app-league-players, app-league-warriors) .tab-icon {
   background: #f1f1f3 !important;
   color: var(--fx-ink) !important;
   box-shadow: none !important;
@@ -1839,19 +1853,19 @@ app-league-players .tab-icon {
 /* Roster table: flat,
 hairlines,
 condensed numbers */
-app-league-players league-players-table .i-table,
-app-league-players league-players-table .i-table__header {
+:is(app-league-players, app-league-warriors) :is(league-players-table, league-warriors-stats-table) .i-table,
+:is(app-league-players, app-league-warriors) :is(league-players-table, league-warriors-stats-table) .i-table__header {
   border-radius: 0;
   box-shadow: none;
   background: #fff;
 }
-app-league-players .single-header {
+:is(app-league-players, app-league-warriors) .single-header {
   color: var(--fx-muted);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-app-league-players .i-table__header .i-table__cell {
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell {
   background: #f7f8f9;
   color: var(--fx-muted) !important;
   font-size: 1.15rem;
@@ -1859,40 +1873,40 @@ app-league-players .i-table__header .i-table__cell {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-app-league-players .i-table__header .i-table__cell a {
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell a {
   color: var(--fx-muted) !important;
 }
-app-league-players .i-table__body .i-table__row {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row {
   border-bottom: 1px solid var(--fx-line);
   background: #fff;
 }
-app-league-players .scorer__info__name,
-app-league-players .scorer__info__name a {
+:is(app-league-players, app-league-warriors) .scorer__info__name,
+:is(app-league-players, app-league-warriors) .scorer__info__name a {
   color: var(--fx-ink) !important;
   font-size: 1.55rem;
   font-weight: 600;
 }
-app-league-players .scorer__info__positions {
+:is(app-league-players, app-league-warriors) .scorer__info__positions {
   color: var(--fx-muted);
   font-size: 1.2rem;
   font-weight: 500;
 }
-app-league-players .i-table__body .i-table__cell {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell {
   font-family: var(--fx-num-font);
   font-size: 1.5rem;
   font-weight: 600;
 }
-app-league-players .i-table__body .cell--zero {
+:is(app-league-players, app-league-warriors) .i-table__body .cell--zero {
   color: #b0b0b5;
   font-weight: 500;
 }
-app-league-players .i-table__body table-cell a {
+:is(app-league-players, app-league-warriors) .i-table__body table-cell a {
   color: var(--fx-muted) !important;
   font-family: "Barlow", sans-serif;
   font-size: 1.1rem;
   font-weight: 600;
 }
-app-league-players .lineup-btn {
+:is(app-league-players, app-league-warriors) .lineup-btn {
   background: #f1f1f3 !important;
   color: var(--fx-ink) !important;
   border-color: transparent !important;
@@ -1902,56 +1916,56 @@ app-league-players .lineup-btn {
 /* Bench + injured reserve share one card {
   background: #fff !important;
 }
-app-league-players tab-group {
+:is(app-league-players, app-league-warriors) tab-group {
   margin: 0 0 2px !important;
 }
-app-league-players div[tab-icon-group] {
+:is(app-league-players, app-league-warriors) div[tab-icon-group] {
   background: transparent !important;
   box-shadow: none !important;
 }
-app-league-players headline button,
-app-league-players .tab-icon,
-app-league-players .swipeboard__arrow {
+:is(app-league-players, app-league-warriors) headline button,
+:is(app-league-players, app-league-warriors) .tab-icon,
+:is(app-league-players, app-league-warriors) .swipeboard__arrow {
   box-shadow: none !important;
 }
-app-league-players .i-table__header,
-app-league-players .i-table__header .i-table__cell {
+:is(app-league-players, app-league-warriors) .i-table__header,
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell {
   border-radius: 0 !important;
 }
 /* Roster: "?" button gone,
 options button moves to its spot; tabs fill the row without scroll arrows */
-app-league-players {
+:is(app-league-players, app-league-warriors) {
   position: relative;
 }
-app-league-players .fx-headline__filters {
+:is(app-league-players, app-league-warriors) .fx-headline__filters {
   display: none !important;
 }
-app-league-players .fx-layout__pane--tab-group,
-app-league-players tab-group {
+:is(app-league-players, app-league-warriors) .fx-layout__pane--tab-group,
+:is(app-league-players, app-league-warriors) tab-group {
   position: static !important;
 }
-app-league-players div[tab-icon-group] {
+:is(app-league-players, app-league-warriors) div[tab-icon-group] {
   position: absolute !important;
   top: 12px;
   right: 14px;
   z-index: 2;
   margin: 0 !important;
 }
-app-league-players tab-group swipeboard {
+:is(app-league-players, app-league-warriors) tab-group swipeboard {
   display: block;
   width: 100%;
 }
-app-league-players tab-group .swipeboard__arrow {
+:is(app-league-players, app-league-warriors) tab-group .swipeboard__arrow {
   display: none !important;
 }
-app-league-players tab-group .swipeboard__wrapper {
+:is(app-league-players, app-league-warriors) tab-group .swipeboard__wrapper {
   display: flex;
   width: 100%;
   overflow: visible !important;
   padding: 0;
   margin: 0;
 }
-app-league-players tab-group .tabs__item {
+:is(app-league-players, app-league-warriors) tab-group .tabs__item {
   flex: 1 1 0;
   min-width: 0;
   padding: 0 2px;
@@ -1960,130 +1974,130 @@ app-league-players tab-group .tabs__item {
   text-align: center;
   white-space: normal;
 }
-app-league-players section.content__main,
-app-league-players div[tab-icon-group] {
+:is(app-league-players, app-league-warriors) section.content__main,
+:is(app-league-players, app-league-warriors) div[tab-icon-group] {
   position: static;
 }
-app-league-players div[tab-icon-group] {
+:is(app-league-players, app-league-warriors) div[tab-icon-group] {
   position: absolute !important;
   top: 16px;
   right: 16px;
 }
-app-league-players div[tab-icon-group] .tab-icon {
+:is(app-league-players, app-league-warriors) div[tab-icon-group] .tab-icon {
   width: 38px;
   height: 38px;
 }
 
 /* Players-specific */
-app-league-players tab-group div[tab-icon-group] {
+:is(app-league-players, app-league-warriors) tab-group div[tab-icon-group] {
   background: transparent !important;
   box-shadow: none !important;
 }
-app-league-players .fx-layout__pane--tab-group {
+:is(app-league-players, app-league-warriors) .fx-layout__pane--tab-group {
   margin-top: 10px;
 }
-app-league-players filter-panel {
+:is(app-league-players, app-league-warriors) filter-panel {
   margin: 0 12px;
 }
-app-league-players filter-panel .mdc-notched-outline__leading,
-app-league-players filter-panel .mdc-notched-outline__notch,
-app-league-players filter-panel .mdc-notched-outline__trailing {
+:is(app-league-players, app-league-warriors) filter-panel .mdc-notched-outline__leading,
+:is(app-league-players, app-league-warriors) filter-panel .mdc-notched-outline__notch,
+:is(app-league-players, app-league-warriors) filter-panel .mdc-notched-outline__trailing {
   border-color: var(--fx-line) !important;
 }
-app-league-players filter-panel .mdc-floating-label,
-app-league-players filter-panel label {
+:is(app-league-players, app-league-warriors) filter-panel .mdc-floating-label,
+:is(app-league-players, app-league-warriors) filter-panel label {
   color: var(--fx-muted) !important;
   font-weight: 500;
 }
-app-league-players filter-panel .mat-mdc-select-value-text,
-app-league-players filter-panel input {
+:is(app-league-players, app-league-warriors) filter-panel .mat-mdc-select-value-text,
+:is(app-league-players, app-league-warriors) filter-panel input {
   color: var(--fx-ink) !important;
   font-weight: 600;
 }
-app-league-players filter-panel .mat-mdc-select-arrow {
+:is(app-league-players, app-league-warriors) filter-panel .mat-mdc-select-arrow {
   color: var(--fx-muted) !important;
 }
-app-league-players filter-panel button.mat-mdc-icon-button {
+:is(app-league-players, app-league-warriors) filter-panel button.mat-mdc-icon-button {
   color: var(--fx-ink) !important;
   background: #f1f1f3 !important;
 }
 /* Pills: gray, selected one black */
-app-league-players filter-panel .pill {
+:is(app-league-players, app-league-warriors) filter-panel .pill {
   background: #f1f1f3 !important;
   color: var(--fx-ink) !important;
   border-color: transparent !important;
   font-weight: 600;
 }
-app-league-players filter-panel .pill--active {
+:is(app-league-players, app-league-warriors) filter-panel .pill--active {
   background: var(--fx-navy) !important;
   color: #fff !important;
 }
 /* Sorted column: gray instead of orange */
-app-league-players .i-table__cell--sorted,
-app-league-players .i-table__header .i-table__cell--sorted {
+:is(app-league-players, app-league-warriors) .i-table__cell--sorted,
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--sorted {
   background-color: #f1f1f3 !important;
   color: var(--fx-ink) !important;
 }
-app-league-players .i-table__cell--sorted * {
+:is(app-league-players, app-league-warriors) .i-table__cell--sorted * {
   color: var(--fx-ink) !important;
 }
-app-league-players .i-table__header .i-table__cell--link {
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--link {
   color: var(--fx-muted) !important;
 }
-app-league-players .i-table__header .i-table__cell--link::after,
-app-league-players .i-table__header .i-table__cell--sorted::after {
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--link::after,
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--sorted::after {
   color: var(--fx-ink);
 }
 /* Add (+) buttons: neutral ink instead of green */
-app-league-players player-tx button {
+:is(app-league-players, app-league-warriors) player-tx button {
   background: var(--fx-ink) !important;
   color: #fff !important;
   box-shadow: none !important;
 }
-app-league-players .i-table__body .color--green {
+:is(app-league-players, app-league-warriors) .i-table__body .color--green {
   color: #1f7a4d;
 }
-app-league-players .circle-pill {
+:is(app-league-players, app-league-warriors) .circle-pill {
   background: #f1f1f3 !important;
   color: var(--fx-ink) !important;
   border-color: transparent !important;
   box-shadow: none !important;
 }
-app-league-players .circle-pill--active {
+:is(app-league-players, app-league-warriors) .circle-pill--active {
   background: var(--fx-navy) !important;
   color: #fff !important;
 }
-app-league-players filter-panel .mdc-notched-outline--focused .mdc-notched-outline__leading,
-app-league-players filter-panel .mdc-notched-outline--focused .mdc-notched-outline__notch,
-app-league-players filter-panel .mdc-notched-outline--focused .mdc-notched-outline__trailing,
-app-league-players filter-panel .mat-focused .mdc-notched-outline__leading,
-app-league-players filter-panel .mat-focused .mdc-notched-outline__notch,
-app-league-players filter-panel .mat-focused .mdc-notched-outline__trailing {
+:is(app-league-players, app-league-warriors) filter-panel .mdc-notched-outline--focused .mdc-notched-outline__leading,
+:is(app-league-players, app-league-warriors) filter-panel .mdc-notched-outline--focused .mdc-notched-outline__notch,
+:is(app-league-players, app-league-warriors) filter-panel .mdc-notched-outline--focused .mdc-notched-outline__trailing,
+:is(app-league-players, app-league-warriors) filter-panel .mat-focused .mdc-notched-outline__leading,
+:is(app-league-players, app-league-warriors) filter-panel .mat-focused .mdc-notched-outline__notch,
+:is(app-league-players, app-league-warriors) filter-panel .mat-focused .mdc-notched-outline__trailing {
   border-color: var(--fx-ink) !important;
 }
-app-league-players filter-panel mat-form-field,
-app-league-players filter-panel .mat-mdc-form-field-flex,
-app-league-players filter-panel fieldset {
+:is(app-league-players, app-league-warriors) filter-panel mat-form-field,
+:is(app-league-players, app-league-warriors) filter-panel .mat-mdc-form-field-flex,
+:is(app-league-players, app-league-warriors) filter-panel fieldset {
   box-shadow: none !important;
 }
-app-league-players .i-table__header .i-table__cell--sorted,
-app-league-players .i-table__header .i-table__cell--sorted * {
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--sorted,
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--sorted * {
   color: var(--fx-ink) !important;
   font-weight: 700;
 }
-app-league-players .i-table__body .color--red {
+:is(app-league-players, app-league-warriors) .i-table__body .color--red {
   color: #b42318;
 }
-app-league-players .i-table__header .i-table__cell--sorted::before {
+:is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--sorted::before {
   background: transparent !important;
 }
 
 /* Players: name strip, hidden Score/Ros/+/- columns, availability colours (see scripts/players-columns.js) */
-app-league-players [data-fx-hide] {
+:is(app-league-players, app-league-warriors) [data-fx-hide] {
   display: none !important;
 }
 /* One row per player: a sticky left block (add button, photo, name, team - positions) and the stats scrolling beside it */
-app-league-players .i-table__body .i-table__row {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row {
   align-items: center;
   height: 60px !important;
   min-height: 0 !important;
@@ -2091,15 +2105,15 @@ app-league-players .i-table__body .i-table__row {
   border-bottom: 1px solid var(--fx-line);
   background: #fff;
 }
-app-league-players .i-table__body .i-table__row > * {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row > * {
   align-self: center !important;
   border-bottom: 0 !important;
 }
-app-league-players .i-table__body .i-table__row:nth-child(even) {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row[data-fx-alt] {
   background: #f7f8f9;
 }
-app-league-players .i-table__body .i-table__row > .i-table__cell--sticky-left,
-app-league-players .i-table__header > .i-table__cell--sticky-left {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row > .i-table__cell--sticky-left,
+:is(app-league-players, app-league-warriors) .i-table__header > .i-table__cell--sticky-left {
   display: flex !important;
   align-items: center;
   box-sizing: border-box;
@@ -2111,10 +2125,10 @@ app-league-players .i-table__header > .i-table__cell--sticky-left {
   background: #fff;
   box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.22);
 }
-app-league-players .i-table__body .i-table__row:nth-child(even) > .i-table__cell--sticky-left {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row[data-fx-alt] > .i-table__cell--sticky-left {
   background: #f7f8f9;
 }
-app-league-players .i-table__header > .i-table__cell--sticky-left {
+:is(app-league-players, app-league-warriors) .i-table__header > .i-table__cell--sticky-left {
   background: #f7f8f9;
   color: var(--fx-muted);
   font-size: 1.15rem;
@@ -2122,64 +2136,64 @@ app-league-players .i-table__header > .i-table__cell--sticky-left {
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
-app-league-players .i-table__body .i-table__cell--sticky-left scorer {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell--sticky-left scorer {
   min-width: 0;
   flex: 1 1 auto;
 }
-app-league-players .i-table__body .i-table__cell--sticky-left .scorer__info {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell--sticky-left .scorer__info {
   min-width: 0;
 }
-app-league-players .i-table__body .i-table__cell--sticky-left .scorer__info__name {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell--sticky-left .scorer__info__name {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-app-league-players .i-table__body .i-table__cell--sticky-left .scorer__info__name a {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell--sticky-left .scorer__info__name a {
   display: inline;
   font-size: 1.45rem;
 }
-app-league-players .i-table__body .i-table__cell--sticky-left .scorer__image {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell--sticky-left .scorer__image {
   flex: none;
   width: var(--fx-photo);
   height: 4.2rem;
 }
-app-league-players .i-table__body .i-table__cell--sticky-left player-tx {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell--sticky-left player-tx {
   flex: none;
 }
-app-league-players .i-table__body .i-table__row > table-cell {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__row > table-cell {
   height: auto;
 }
 /* Add button: green = free agent, yellow = on waivers */
-app-league-players .i-table__row[data-fx-st="FA"] player-tx button {
+:is(app-league-players, app-league-warriors) .i-table__row[data-fx-st="FA"] player-tx button {
   background: #1f9d57 !important;
   color: #fff !important;
 }
-app-league-players .i-table__row[data-fx-st="W"] player-tx button {
+:is(app-league-players, app-league-warriors) .i-table__row[data-fx-st="W"] player-tx button {
   background: #f2b705 !important;
   color: #1a1a1a !important;
 }
-app-league-players .i-table__header {
+:is(app-league-players, app-league-warriors) .i-table__header {
   background: #f7f8f9 !important;
 }
 
 /* Schedule tab pager: "<  Oct 21 - Oct 27  >" like the date rows on the other pages (see scripts/players-columns.js) */
-app-league-players .pagination {
+:is(app-league-players, app-league-warriors) .pagination {
   background: transparent !important;
   box-shadow: none !important;
   margin: 0 12px;
   border-bottom: 1px solid var(--fx-line);
 }
-app-league-players .pagination button {
+:is(app-league-players, app-league-warriors) .pagination button {
   background: transparent !important;
   color: #1a56c4 !important;
   box-shadow: none !important;
 }
-app-league-players .pagination button[disabled],
-app-league-players .pagination button.mat-mdc-button-disabled {
+:is(app-league-players, app-league-warriors) .pagination button[disabled],
+:is(app-league-players, app-league-warriors) .pagination button.mat-mdc-button-disabled {
   color: rgba(0, 0, 0, 0.3) !important;
 }
-app-league-players .pagination > b {
+:is(app-league-players, app-league-warriors) .pagination > b {
   color: #1a56c4;
   font-family: "Barlow", sans-serif;
   font-size: 1.7rem;
@@ -2187,20 +2201,20 @@ app-league-players .pagination > b {
   letter-spacing: 0;
   text-transform: none;
 }
-app-league-players .pagination > b[data-fx-range] {
+:is(app-league-players, app-league-warriors) .pagination > b[data-fx-range] {
   font-size: 0;
 }
-app-league-players .pagination > b[data-fx-range]::after {
+:is(app-league-players, app-league-warriors) .pagination > b[data-fx-range]::after {
   content: attr(data-fx-range);
   font-size: 1.7rem;
 }
-app-league-players .fx-layout__pane:has(> .pagination) {
+:is(app-league-players, app-league-warriors) .fx-layout__pane:has(> .pagination) {
   padding: 0;
   background: transparent;
   box-shadow: none;
   border-radius: 0;
 }
-app-league-players .pagination {
+:is(app-league-players, app-league-warriors) .pagination {
   margin: 0;
   border-radius: 0;
 }
@@ -2454,7 +2468,7 @@ player-profile-content .i-table__body .i-table__cell {
 }
 
 /* Players page: stat values gray too (zeros stay lighter); the player block keeps its own colors */
-app-league-players .i-table__body .i-table__cell:not(.i-table__cell--sticky-left):not(.cell--zero) {
+:is(app-league-players, app-league-warriors) .i-table__body .i-table__cell:not(.i-table__cell--sticky-left):not(.cell--zero) {
   color: var(--fx-muted);
 }
 
@@ -2581,29 +2595,29 @@ body.theme--dark .fx-trend {
 }
 
 /* Players: merged FGM/FGA, FTM/FTA, 3PTM/3PTA columns (see scripts/players-shooting.js) */
-app-league-players [data-fx-merged] {
+:is(app-league-players, app-league-warriors) [data-fx-merged] {
   display: none !important;
 }
-app-league-players [data-fx-pair],
-app-league-players [data-fx-title] {
+:is(app-league-players, app-league-warriors) [data-fx-pair],
+:is(app-league-players, app-league-warriors) [data-fx-title] {
   min-width: 6.2rem !important;
   font-size: 0 !important;
 }
-app-league-players [data-fx-title]::after {
+:is(app-league-players, app-league-warriors) [data-fx-title]::after {
   content: attr(data-fx-title);
   color: var(--fx-muted) !important;
   font-size: 1.15rem;
   font-weight: 600;
   letter-spacing: 0.06em;
 }
-app-league-players [data-fx-pair]::after {
+:is(app-league-players, app-league-warriors) [data-fx-pair]::after {
   content: attr(data-fx-pair);
   font-family: var(--fx-num-font);
   font-size: 1.5rem; /* same as the other stat cells */
   font-weight: 600;
   color: var(--fx-muted);
 }
-app-league-players [data-fx-pair][data-fx-empty]::after {
+:is(app-league-players, app-league-warriors) [data-fx-pair][data-fx-empty]::after {
   color: #b0b0b5;
   font-weight: 500;
 }
@@ -2640,7 +2654,7 @@ html:has(body.theme--dark) body {
 /* Page + panel backgrounds (were white) */
 body.theme--dark app-league-livescoring,
 body.theme--dark app-league-team-roster,
-body.theme--dark app-league-players,
+body.theme--dark :is(app-league-players, app-league-warriors),
 body.theme--dark app-league-livescoring .scoring-header,
 body.theme--dark nav-mobile-menu.nav-mobile-menu,
 body.theme--dark .livescoring-mobile-filters > league-livescoring-filters-period > mat-form-field,
@@ -2651,10 +2665,10 @@ body.theme--dark app-league-team-roster .i-table__body .i-table__row,
 body.theme--dark app-league-team-roster .i-table__row.row--amber,
 body.theme--dark app-league-team-roster .i-table__row.row--red,
 body.theme--dark app-league-team-roster .fx-layout__pane:not(.fx-layout__pane--tab-group),
-body.theme--dark app-league-players league-players-table .i-table,
-body.theme--dark app-league-players league-players-table .i-table__header,
-body.theme--dark app-league-players .i-table__body .i-table__row,
-body.theme--dark app-league-players .i-table__body .i-table__row > .i-table__cell--sticky-left,
+body.theme--dark :is(app-league-players, app-league-warriors) :is(league-players-table, league-warriors-stats-table) .i-table,
+body.theme--dark :is(app-league-players, app-league-warriors) :is(league-players-table, league-warriors-stats-table) .i-table__header,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .i-table__row,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .i-table__row > .i-table__cell--sticky-left,
 body.theme--dark app-league-team-roster .i-table__body .i-table__row > .i-table__cell--sticky-left,
 body.theme--dark .mat-mdc-dialog-surface:has(player-profile-content),
 body.theme--dark player-profile-content .player-profile__header,
@@ -2667,7 +2681,7 @@ body.theme--dark player-profile-content .i-table__body .i-table__row {
 }
 body.theme--dark app-league-livescoring,
 body.theme--dark app-league-team-roster,
-body.theme--dark app-league-players {
+body.theme--dark :is(app-league-players, app-league-warriors) {
   background: var(--fx-bg) !important;
 }
 body.theme--dark player-profile-content {
@@ -2677,17 +2691,17 @@ body.theme--dark .livescoring-mobile-filters > league-livescoring-filters-period
   background: var(--fx-bg) !important;
   border-color: var(--fx-line);
 }
-body.theme--dark app-league-players .i-table__body .i-table__row > .i-table__cell--sticky-left,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .i-table__row > .i-table__cell--sticky-left,
 body.theme--dark app-league-team-roster .i-table__body .i-table__row > .i-table__cell--sticky-left {
   box-shadow: 6px 0 8px -6px rgba(0, 0, 0, 0.6);
 }
 /* Table header cells and zebra rows (were #f7f8f9) */
 body.theme--dark app-league-team-roster .i-table__header .i-table__cell,
-body.theme--dark app-league-players .i-table__header .i-table__cell,
-body.theme--dark app-league-players .i-table__header,
-body.theme--dark app-league-players .i-table__header > .i-table__cell--sticky-left,
-body.theme--dark app-league-players .i-table__body .i-table__row:nth-child(even),
-body.theme--dark app-league-players .i-table__body .i-table__row:nth-child(even) > .i-table__cell--sticky-left,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__header .i-table__cell,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__header,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__header > .i-table__cell--sticky-left,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .i-table__row[data-fx-alt],
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .i-table__row[data-fx-alt] > .i-table__cell--sticky-left,
 body.theme--dark app-league-team-roster .i-table__body .i-table__row:nth-child(even),
 body.theme--dark app-league-team-roster .i-table__body .i-table__row:nth-child(even) > .i-table__cell--sticky-left,
 body.theme--dark app-league-team-roster .i-table__row.row--amber:nth-child(even),
@@ -2705,15 +2719,15 @@ body.theme--dark app-league-team-roster .tab-icon,
 body.theme--dark app-league-team-roster filter-panel button.mat-mdc-icon-button:not([class*="mat-mdc-form-field"]),
 body.theme--dark app-league-team-roster .lineup-btn,
 body.theme--dark app-league-team-roster .league-team-select__pill,
-body.theme--dark app-league-players .fx-headline__filters button,
-body.theme--dark app-league-players .swipeboard__arrow,
-body.theme--dark app-league-players .tab-icon,
-body.theme--dark app-league-players .lineup-btn,
-body.theme--dark app-league-players filter-panel button.mat-mdc-icon-button,
-body.theme--dark app-league-players filter-panel .pill,
-body.theme--dark app-league-players .circle-pill,
-body.theme--dark app-league-players .i-table__cell--sorted,
-body.theme--dark app-league-players .i-table__header .i-table__cell--sorted,
+body.theme--dark :is(app-league-players, app-league-warriors) .fx-headline__filters button,
+body.theme--dark :is(app-league-players, app-league-warriors) .swipeboard__arrow,
+body.theme--dark :is(app-league-players, app-league-warriors) .tab-icon,
+body.theme--dark :is(app-league-players, app-league-warriors) .lineup-btn,
+body.theme--dark :is(app-league-players, app-league-warriors) filter-panel button.mat-mdc-icon-button,
+body.theme--dark :is(app-league-players, app-league-warriors) filter-panel .pill,
+body.theme--dark :is(app-league-players, app-league-warriors) .circle-pill,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__cell--sorted,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__header .i-table__cell--sorted,
 body.theme--dark player-profile-content .player-profile__header__list,
 body.theme--dark player-profile-content .player-profile__header__x,
 body.theme--dark player-profile-content .player-profile__header__more,
@@ -2729,18 +2743,18 @@ body.theme--dark .livescoring-swipe-matchups .swipeboard__arrow {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6) !important;
 }
 /* Filled "ink" controls flip with the ink colour, so their text must flip too */
-body.theme--dark app-league-players filter-panel .pill--active,
-body.theme--dark app-league-players .circle-pill--active {
+body.theme--dark :is(app-league-players, app-league-warriors) filter-panel .pill--active,
+body.theme--dark :is(app-league-players, app-league-warriors) .circle-pill--active {
   color: #0b1226 !important;
 }
-body.theme--dark app-league-players player-tx button {
+body.theme--dark :is(app-league-players, app-league-warriors) player-tx button {
   color: var(--fx-on-ink) !important;
 }
 body.theme--dark player-profile-content .button-group--player-profile player-tx button {
   color: var(--fx-ink) !important;
 }
-body.theme--dark app-league-players filter-panel .pill--active,
-body.theme--dark app-league-players .circle-pill--active {
+body.theme--dark :is(app-league-players, app-league-warriors) filter-panel .pill--active,
+body.theme--dark :is(app-league-players, app-league-warriors) .circle-pill--active {
   background: var(--fx-navy) !important;
 }
 /* Matchup summary + segmented controls */
@@ -2814,27 +2828,27 @@ body.theme--dark .livescoring-mobile-filters .mat-mdc-select-value[data-fx-label
 body.theme--dark .livescoring-mobile-filters .mat-mdc-form-field-icon-suffix > button,
 body.theme--dark app-league-team-roster filter-panel .mat-mdc-form-field-icon-suffix > button,
 body.theme--dark app-league-team-roster filter-panel .mat-mdc-select-value-text,
-body.theme--dark app-league-players .pagination button,
-body.theme--dark app-league-players .pagination > b {
+body.theme--dark :is(app-league-players, app-league-warriors) .pagination button,
+body.theme--dark :is(app-league-players, app-league-warriors) .pagination > b {
   color: var(--fx-link) !important;
 }
 body.theme--dark .livescoring-mobile-filters .mat-mdc-form-field-icon-suffix > button.mat-mdc-button-disabled,
 body.theme--dark app-league-team-roster filter-panel .mat-mdc-form-field-icon-suffix > button.mat-mdc-button-disabled,
-body.theme--dark app-league-players .pagination button[disabled],
-body.theme--dark app-league-players .pagination button.mat-mdc-button-disabled {
+body.theme--dark :is(app-league-players, app-league-warriors) .pagination button[disabled],
+body.theme--dark :is(app-league-players, app-league-warriors) .pagination button.mat-mdc-button-disabled {
   color: var(--fx-disabled) !important;
 }
 body.theme--dark app-league-team-roster .i-table__body .cell--zero,
-body.theme--dark app-league-players .i-table__body .cell--zero,
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .cell--zero,
 body.theme--dark player-profile-content .i-table__body .cell--zero,
 body.theme--dark [data-fx-pair][data-fx-empty]::after {
   color: var(--fx-faint);
 }
 /* Status colours: brighter on dark */
-body.theme--dark app-league-players .i-table__body .color--green {
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .color--green {
   color: #4ade80;
 }
-body.theme--dark app-league-players .i-table__body .color--red {
+body.theme--dark :is(app-league-players, app-league-warriors) .i-table__body .color--red {
   color: #f87171;
 }
 body.theme--dark .fx-inj[data-status="P"] {
@@ -3999,7 +4013,7 @@ body.fx-analyzer-open .fx-layout__overlay--toasts {
 }
 
 /* The last content scrolls fully clear of the floating nav */
-app-league-players,
+:is(app-league-players, app-league-warriors),
 app-league-team-roster,
 app-league-livescoring {
   padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)) !important;
@@ -4061,18 +4075,18 @@ league-team-select .league-team-select__settings {
 }
 
 /* ===== Scheduled transactions (see scripts/scheduled-tx.js) ===== */
-app-league-players:has(.fx-sc-pill) headline,
+:is(app-league-players, app-league-warriors):has(.fx-sc-pill) headline,
 app-league-team-roster:has(.fx-sc-pill) headline {
   padding-right: 98px !important;
 }
-app-league-players:has(.fx-sc-pill) div[tab-icon-group],
+:is(app-league-players, app-league-warriors):has(.fx-sc-pill) div[tab-icon-group],
 app-league-team-roster:has(.fx-sc-pill) div[tab-icon-group] {
   top: 10px !important;
 }
-app-league-players:has(.fx-sc-pill) .fx-layout__pane--tab-group {
+:is(app-league-players, app-league-warriors):has(.fx-sc-pill) .fx-layout__pane--tab-group {
   margin-top: 14px !important;
 }
-app-league-players div[tab-icon-group],
+:is(app-league-players, app-league-warriors) div[tab-icon-group],
 app-league-team-roster div[tab-icon-group] {
   display: inline-flex !important;
   align-items: center;
@@ -4508,6 +4522,10 @@ body.theme--dark .fx-sc__ok {
   color: var(--fx-muted, #6c6c70);
   font-size: 1.15rem;
 }
+.fx-sc__jobmoves {
+  margin: 2px 0 0;
+  padding-left: 20px;
+}
 .fx-sc__jobact {
   display: flex;
   align-items: center;
@@ -4532,6 +4550,185 @@ body.theme--dark .fx-sc__ok {
   cursor: pointer;
 }
 
+/* IR tab: roster after the moves */
+.fx-sc__roster {
+  display: grid;
+  gap: 3px;
+}
+.fx-sc__rhead {
+  margin-top: 6px;
+  color: var(--fx-muted, #6c6c70);
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.fx-sc__rrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: var(--fx-zebra, #f7f8f9);
+}
+.fx-sc__rrow .fx-sc__pimg {
+  width: 32px;
+  height: 32px;
+}
+.fx-sc__rrow.is-dropped {
+  background: rgba(217, 45, 32, 0.12);
+  box-shadow: inset 3px 0 0 #d92d20;
+}
+.fx-sc__rrow.is-empty {
+  opacity: 0.55;
+}
+.fx-sc__rrow.is-tap {
+  width: 100%;
+  border: 0;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fx-sc__rrow.is-off {
+  opacity: 0.4;
+}
+.fx-sc__rrow.is-sel {
+  box-shadow: inset 0 0 0 2px var(--fx-navy, #1a56c4);
+}
+.fx-sc__rrow.is-target {
+  background: rgba(31, 157, 87, 0.12);
+  box-shadow: inset 0 0 0 2px #1f9d57;
+}
+.fx-sc__rhead.is-off {
+  opacity: 0.35;
+}
+.fx-sc__rhead--target {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(31, 157, 87, 0.12);
+  box-shadow: inset 0 0 0 2px #1f9d57;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fx-sc__log {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--fx-line, #e5e7eb);
+  border-radius: 10px;
+  font-size: 1.3rem;
+}
+.fx-sc__log ol {
+  margin: 0;
+  padding-left: 20px;
+}
+.fx-sc__logtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.fx-sc__today {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(120, 120, 128, 0.16);
+  color: var(--fx-muted, #6c6c70);
+  font-size: 1.05rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.fx-sc__rslot {
+  flex: none;
+  width: 34px;
+  color: var(--fx-muted, #6c6c70);
+  font-size: 1.15rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Segmented controls and the inline player picker (no native dropdowns) */
+.fx-sc__seg {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--fx-zebra, #f0f1f3);
+}
+.fx-sc__segb {
+  flex: 1;
+  padding: 7px 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--fx-muted, #6c6c70);
+  font-family: inherit;
+  font-size: 1.3rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.fx-sc__segb[aria-pressed="true"] {
+  background: var(--fx-navy, #1a56c4);
+  color: #fff;
+}
+body.theme--dark .fx-sc__segb[aria-pressed="true"] {
+  color: #0b0b0c;
+}
+.fx-sc__chev {
+  flex: none;
+  color: var(--fx-muted, #6c6c70);
+}
+
+/* IR tab: step navigation */
+.fx-sc__stepnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.fx-sc__navbtn {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--fx-line, #d1d5db);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.fx-sc__navbtn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* IR tab: chained roster moves */
+.fx-sc__mv {
+  display: grid;
+  gap: 4px;
+}
+.fx-sc__mv .fx-sc__dtrow select:first-child {
+  flex: 2;
+  min-width: 0;
+}
+.fx-sc__add {
+  justify-self: start;
+  width: 36px;
+  height: 36px;
+  border: 1px dashed var(--fx-line, #d1d5db);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
 
 /* Conditional lineup swap ("If OUT" tab) */
 .fx-sc__plist {
@@ -4605,4 +4802,14 @@ body.theme--dark .fx-sc__ord {
 .fx-sc__muted {
   color: var(--fx-muted, #6c6c70);
   font-size: 1.25rem;
+}
+
+app-league-warriors league-warriors-stats-table .i-table {
+  overflow-y: hidden !important;
+}
+/* Gives the pinned list room to travel through the whole page (padding would not count for the pinned element) */
+app-league-warriors .league-warriors__screen::after {
+  content: '';
+  flex: none;
+  height: var(--fx-list-pad, 0);
 }

@@ -28,7 +28,7 @@
 
   // Schedule tab pager: label it with the dates it covers ("Oct 21 - Oct 27") instead of the word "Schedule"
   const syncPagerRange = (labels) => {
-    const title = [...document.querySelectorAll('app-league-players .pagination > b')][0];
+    const title = [...document.querySelectorAll(':is(app-league-players, app-league-warriors) .pagination > b')][0];
     if (!title) return;
     const days = labels.map((l) => l.match(/^\w{3}\s+(\d{1,2})\/(\d{1,2})$/)).filter(Boolean);
     const fmt = (m) => `${MONTHS[+m[1] - 1]} ${+m[2]}`;
@@ -36,12 +36,12 @@
   };
 
   const sync = () => {
-    const table = document.querySelector('app-league-players league-players-table .i-table');
+    const table = document.querySelector(':is(app-league-players, app-league-warriors) :is(league-players-table, league-warriors-stats-table) .i-table');
     if (!table) return;
     const header = table.querySelector('.i-table__header');
     if (!header) return;
 
-    const tabHidden = HIDE_ON_TABS.has(document.querySelector('app-league-players .tabs__item--selected')?.textContent.trim() ?? '');
+    const tabHidden = HIDE_ON_TABS.has(document.querySelector(':is(app-league-players, app-league-warriors) .tabs__item--selected')?.textContent.trim() ?? '');
     const labels = [...header.children].map((c) => c.textContent.trim());
     // Only the "+/-" right after Ros is Ros's change; the Schedule tab has a second +/- that belongs to another column
     const hiddenIdx = labels.flatMap((l, i) =>

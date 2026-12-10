@@ -2,10 +2,14 @@
 //  1. Injects a "Schedule" button into Fantrax's claim/drop toast (`player-tx-toast`) alongside "Submit"
 //     AND into `app-league-transaction-dialog` ("Submit Claim/Drop"), so you can pick a player from the Players
 //     pool (+), pick who to drop on Roster (tap row), and tap "Schedule" instead of executing right now.
-//  1b. "If OUT" tab: a conditional lineup swap. Pick a starter and one bench player. The Worker starts checking 5 minutes
-//     before the starter's tip-off and re-checks every minute until tip-off: OUT tag -> bench him and start the
+//  1b. "If OUT" tab: a conditional lineup swap. Pick a starter and one bench player. The Worker starts checking (5 minutes by default,
+//     or at a time you choose) before the starter's tip-off and re-checks every minute until tip-off: OUT tag -> bench him and start the
 //     replacement; P tag or no tag -> he plays, nothing changes; Q / D -> keep checking until tip-off.
-//  2. Adds a compact "Scheduled" pill in the Players & Roster page headers showing the pending count (and opening
+//  1c. "IR" tab: a roster view you tap through. Tap the IR player the move depends on, tap the player to drop, then tap
+//     players to move them (open slot / swap / bench / IR); every tap is recorded and the roster shows the result. A
+//     summary page then asks for the time. At that time, if the IR player has no injury tag or P, the Worker drops the
+//     player, moves the IR player to the bench and applies the moves. Otherwise nothing at all is dropped or moved.
+//  2. Adds a compact "Scheduled" pill in the Roster page header showing the pending count (and opening
 //     the queue + Worker connection settings).
 //  3. Supports local Demo Mode out of the box (no backend needed to test the UI) + live Cloudflare Worker mode
 //     (with an optional "Dry-run" toggle that runs the exact 7:00 AM alarm + Fantrax confirm check without mutating).
@@ -35,7 +39,8 @@
     previewMsg: '',
     error: '',
     notice: '',
-    lineup: { loading: false, err: '', roster: null, watch: null, sub: null },
+    lineup: { loading: false, err: '', roster: null, watch: null, sub: null, lead: 5, atTime: '' },
+    act: { view: 'build', sel: null, ir: null, drop: null, moves: [], date: '', time: '12:00' },
   };
 
   let backdrop = null;
@@ -569,7 +574,14 @@
                   : j.status,
           ),
         ),
-        j.kind === 'lineup'
+        j.kind === 'activate'
+          ? h(
+              'div',
+              { class: 'fx-sc__jobplayers' },
+              h('span', { class: 'is-add' }, `+ ${j.cond?.ir?.name || j.add?.name} (from IR)`),
+              h('span', { class: 'is-drop' }, `− ${j.cond?.drop?.name || j.drop?.name}`),
+            )
+          : j.kind === 'lineup'
           ? h(
               'div',
               { class: 'fx-sc__jobplayers' },
@@ -582,6 +594,14 @@
               h('span', { class: 'is-add' }, `+ ${j.add?.name || j.add?.id}`),
               j.drop?.name ? h('span', { class: 'is-drop' }, `− ${j.drop.name}`) : h('span', { class: 'is-muted' }, '(no drop)'),
             ),
+        j.kind === 'activate' && h('div', { class: 'fx-sc__jobmsg' }, `Only if ${j.cond?.ir?.name || j.add?.name} has no injury tag or is P`),
+        j.kind === 'activate' &&
+          h(
+            'div',
+            { class: 'fx-sc__jobmsg' },
+            'Roster changes:',
+            h('ol', { class: 'fx-sc__jobmoves' }, (j.cond?.final || (j.cond?.moves || []).map((m) => `${m.player?.name} → ${m.label || m.to}`)).map((t) => h('li', null, t))),
+          ),
         j.kind === 'lineup' && j.status === 'pending' && j.cond?.tipoff && h('div', { class: 'fx-sc__jobmsg' }, `Checks every minute until tip-off ${fmtWhen(j.cond.tipoff)}`),
         j.resultMsg && h('div', { class: 'fx-sc__jobmsg' }, j.resultMsg),
         h(
@@ -723,6 +743,16 @@
     return null;
   };
 
+  // The roster is the current scoring period, so any opponent in the Opp cell means a game today. "@BKN<br/>Fri 2:30AM"
+  // -> "@BKN 2:30AM": the opponent as on the Roster page plus the start time (viewer's time zone)
+  const todayOppOf = (text) => {
+    const first = String(text || '').split(/<br\s*\/?>/i)[0];
+    const opp = stripTags(first).replace(/(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\w*\s+\d{1,2}:\d{2}\s*(AM|PM)/i, '').trim();
+    if (!opp || /^[-–—]+$/.test(opp)) return null;
+    const time = stripTags(text).match(/\d{1,2}:\d{2}\s*(?:AM|PM)/i)?.[0].replace(/\s+/g, '');
+    return time ? `${opp} ${time}` : opp;
+  };
+
   const loadLineupRoster = async () => {
     const L = state.lineup;
     const lgId = leagueId();
@@ -752,11 +782,20 @@
           posId: r.posId,
           statusId: r.statusId,
           elig: r.eligiblePosIds || [],
+          eligSt: r.eligibleStatusIds || [],
           inj: injuryOf(r.scorer.icons),
           game: oppIdx >= 0 ? gameStartOf(r.cells?.[oppIdx]?.content) : null,
           gameText: oppIdx >= 0 ? stripTags(r.cells?.[oppIdx]?.content) : '',
+          today: oppIdx >= 0 ? todayOppOf(r.cells?.[oppIdx]?.content) : null,
         }));
-      L.roster = { teamId, players };
+      // Slot names from the players' own positions (posIdsNoFlex lines up with posShortNames); the extra slot is the flex spot
+      const posNames = { 307: 'Util' };
+      for (const r of d.tables.flatMap((t) => t.rows)) {
+        const ids = r.scorer?.posIdsNoFlex || [];
+        const names = String(r.scorer?.posShortNames || '').split(',');
+        if (ids.length === names.length) ids.forEach((id, i) => (posNames[id] = names[i].trim()));
+      }
+      L.roster = { teamId, players, posNames };
       if (L.watch && !players.some((p) => p.id === L.watch.id)) L.watch = null;
     } catch (err) {
       L.err = err.message || String(err);
@@ -768,12 +807,183 @@
 
   const stripTags = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
-  const CHECK_BEFORE_MS = 5 * 60000;
+  const LEAD_OPTIONS = [5, 10, 15, 30, 60, 120];
 
-  // Checks start 5 minutes before the starter's tip-off (at once when that is already closer) and repeat every minute until tip-off
+  // Checks start `lead` minutes before the starter's tip-off, or at a chosen clock time (the latest such time before tip-off),
+  // at once when that is already past, and repeat every minute until tip-off
   const lineupTimes = () => {
-    const tipoff = state.lineup.watch?.game ?? null;
-    return { tipoff, runAt: tipoff ? Math.max(tipoff - CHECK_BEFORE_MS, Date.now() + 5000) : null };
+    const { watch, lead, atTime } = state.lineup;
+    const tipoff = watch?.game ?? null;
+    if (!tipoff) return { tipoff, runAt: null };
+    let start = tipoff - lead * 60000;
+    const m = atTime.match(/^(\d{1,2}):(\d{2})$/);
+    if (m && +m[1] <= 23 && +m[2] <= 59) {
+      const d = new Date(tipoff);
+      d.setHours(+m[1], +m[2], 0, 0);
+      if (d.getTime() >= tipoff) d.setDate(d.getDate() - 1);
+      start = d.getTime();
+    }
+    return { tipoff, runAt: Math.max(start, Date.now() + 5000) };
+  };
+
+  const parseWhen = (date, time) => {
+    const m = time.trim().match(/^(\d{1,2}):(\d{2})$/);
+    if (!date || !m || +m[1] > 23 || +m[2] > 59) return NaN;
+    const [y, mo, d] = date.split('-').map(Number);
+    return new Date(y, mo - 1, d, +m[1], +m[2], 0, 0).getTime();
+  };
+
+  // Slot simulation for the IR tab (the Worker re-runs the same rules on the live roster). Each move is
+  // { id, dest }: dest is 'bench' | 'ir' | 'pos:<posId>' (an open active slot) | 'swap:<playerId>' (take that active
+  // player's slot, he goes to the bench). The dropped player's active slot opens up.
+  const slotLabel = (stId) => ({ '1': 'active', '2': 'bench', '3': 'IR' })[stId] || '';
+  const posNameOf = (posId) => state.lineup.roster?.posNames?.[posId] || `Slot ${posId}`;
+
+  // Where a player can go from a given simulated state: open slots he can play, swaps with active players, bench / IR
+  const destOptions = (p, st, free) => {
+    const cur = st.get(p.id);
+    const out = [];
+    if (!cur) return out;
+    const players = state.lineup.roster.players;
+    // An active player can also shift into an open slot (it frees the one he leaves, e.g. Util -> C)
+    if (p.eligSt.includes('1')) {
+      for (const x of [...new Set(free)]) if (p.elig.includes(x) && !(cur.stId === '1' && x === cur.posId)) out.push({ dest: `pos:${x}`, label: `${cur.stId === '1' ? 'Shift to' : 'Open'} ${posNameOf(x)} slot` });
+    }
+    if (cur.stId !== '1' && p.eligSt.includes('1')) {
+      for (const o of players) {
+        const os = st.get(o.id);
+        if (o.id !== p.id && os?.stId === '1' && o.eligSt.includes('2') && p.elig.includes(os.posId)) out.push({ dest: `swap:${o.id}`, label: `Swap with ${o.name} (${posNameOf(os.posId)})` });
+      }
+    }
+    if (cur.stId !== '2' && p.eligSt.includes('2')) out.push({ dest: 'bench', label: 'To the bench' });
+    if (cur.stId !== '3' && p.eligSt.includes('3')) out.push({ dest: 'ir', label: 'To IR' });
+    return out;
+  };
+
+  const planMoves = (players, dropId, moves) => {
+    const st = new Map(players.map((p) => [p.id, { posId: p.posId, stId: p.statusId }]));
+    const free = [];
+    const dropped = st.get(dropId);
+    if (dropped?.stId === '1') free.push(dropped.posId);
+    st.delete(dropId);
+    const errs = [];
+    const before = [];
+    moves.forEach((m, i) => {
+      before.push({ st: new Map(st), free: [...free] });
+      const p = players.find((x) => x.id === m.id);
+      const cur = st.get(m.id);
+      if (!p || !cur) return (errs[i] = 'Pick a player');
+      if (!destOptions(p, st, free).some((o) => o.dest === m.dest)) return (errs[i] = m.dest ? 'This move is not possible at this point' : 'Pick where to move him');
+      const [kind, arg] = m.dest.split(':');
+      if (kind === 'pos') {
+        free.splice(free.indexOf(arg), 1);
+        if (cur.stId === '1') free.push(cur.posId);
+        st.set(m.id, { posId: arg, stId: '1' });
+      } else if (kind === 'swap') {
+        const o = st.get(arg);
+        st.set(arg, { posId: o.posId, stId: '2' });
+        st.set(m.id, { posId: o.posId, stId: '1' });
+      } else {
+        const want = kind === 'ir' ? '3' : '2';
+        if (cur.stId === '1') free.push(cur.posId);
+        st.set(m.id, { posId: p.elig.includes(cur.posId) ? cur.posId : p.elig[0] || cur.posId, stId: want });
+      }
+    });
+    return { errs, state: st, free, before };
+  };
+
+  // The move as sent to the Worker
+  const moveForWorker = (m, players) => {
+    const [kind, arg] = m.dest.split(':');
+    const player = (({ id, name, meta, photo }) => ({ id, name, meta, photo }))(players.find((p) => p.id === m.id));
+    if (kind === 'pos') return { player, to: 'active', posId: arg, label: `${posNameOf(arg)} slot` };
+    if (kind === 'swap') {
+      const o = players.find((p) => p.id === arg);
+      return { player, to: 'active', swap: { id: o.id, name: o.name }, label: `swap with ${o.name}` };
+    }
+    return { player, to: kind, label: kind === 'ir' ? 'IR' : 'bench' };
+  };
+
+  // The net result of the recorded moves: every player whose slot ends up different, as "name → slot" (first moved first)
+  const netChanges = (players, dropId, moves) => {
+    const { state: st } = planMoves(players, dropId, moves);
+    const ids = [];
+    for (const m of moves) for (const id of [m.id, m.dest.startsWith('swap:') ? m.dest.slice(5) : null]) if (id && !ids.includes(id)) ids.push(id);
+    return ids
+      .map((id) => ({ p: players.find((x) => x.id === id), f: st.get(id) }))
+      .filter(({ p, f }) => p && f && (f.stId !== p.statusId || f.posId !== p.posId))
+      .map(({ p, f }) => `${p.name} → ${f.stId === '1' ? posNameOf(f.posId) : f.stId === '2' ? 'bench' : 'IR'}`);
+  };
+
+  const slotName = slotLabel;
+
+  // The IR player always goes to the bench first; the chained moves follow
+  const fullMoves = () => [{ id: state.act.ir.id, dest: 'bench' }, ...state.act.moves];
+
+  const submitActivate = async () => {
+    const A = state.act;
+    const runAt = parseWhen(A.date, A.time);
+    if (!A.ir || !A.drop || state.saving) return;
+    state.error = '';
+    state.notice = '';
+    if (!Number.isFinite(runAt)) {
+      state.error = 'Enter a valid date and a 24-hour time (HH:MM).';
+      renderModal();
+      return;
+    }
+    if (runAt <= Date.now() + 3000) {
+      state.error = 'Pick a time in the future.';
+      renderModal();
+      return;
+    }
+    state.saving = true;
+    renderModal();
+    try {
+      const lgId = leagueId();
+      const teamId = state.lineup.roster?.teamId || (await resolveMyTeamId(lgId));
+      if (!lgId || !teamId) throw new Error('Could not resolve leagueId / teamId.');
+      const pick = ({ id, name, meta, photo }) => ({ id, name, meta, photo });
+      const players = state.lineup.roster.players;
+      const moves = fullMoves().map((m) => moveForWorker(m, players));
+      const payload = {
+        kind: 'activate',
+        leagueId: lgId,
+        teamId,
+        add: pick(A.ir),
+        drop: pick(A.drop),
+        cond: { ir: pick(A.ir), drop: pick(A.drop), moves, final: netChanges(players, A.drop.id, fullMoves()) },
+        runAt,
+        tz: tz(),
+        retry: false,
+        dryRun: state.dryRun,
+      };
+      if (isLiveConfigured()) {
+        const res = await workerFetch('/jobs', { method: 'POST', body: JSON.stringify(payload) });
+        // A Worker without this feature stores it as a plain claim: remove that job so it can never run
+        if (res.job?.kind !== 'activate') {
+          if (res.job?.id) await workerFetch(`/jobs/${encodeURIComponent(res.job.id)}`, { method: 'DELETE' }).catch(() => {});
+          throw new Error('Your Worker is out of date and does not support this move. Deploy the latest worker first. Nothing was scheduled.');
+        }
+      } else {
+        const demo = loadDemoJobs();
+        demo.unshift({ id: Math.random().toString(36).slice(2, 9), ...payload, status: 'pending', createdAt: Date.now() });
+        saveDemoJobs(demo);
+      }
+      state.notice = `Scheduled for ${fmtWhen(runAt)}${state.dryRun ? ' (Dry-run, nothing will be dropped)' : ''}`;
+      A.view = 'build';
+      A.timeTouched = false;
+      A.sel = null;
+      A.ir = null;
+      A.drop = null;
+      A.moves = [];
+      state.tab = 'queue';
+      await refreshJobs();
+    } catch (err) {
+      state.error = err.message || String(err);
+    } finally {
+      state.saving = false;
+      renderModal();
+    }
   };
 
   const submitLineup = async () => {
@@ -823,14 +1033,24 @@
 
   const injChip = (code) => code && h('span', { class: 'fx-sc__inj', 'data-status': code === 'GTD' || code === 'DTD' ? 'Q' : code }, code);
 
+  const todayChip = (p) => p?.today && h('span', { class: 'fx-sc__today', title: `Plays today ${p.today}` }, p.today);
+
   const pickRow = (p, { selected, disabled, onclick, note }) =>
     h(
       'button',
       { type: 'button', class: `fx-sc__prow${selected ? ' is-on' : ''}`, disabled, onclick },
       p.photo ? h('img', { class: 'fx-sc__pimg', src: p.photo, alt: '' }) : h('div', { class: 'fx-sc__pimg' }),
-      h('div', { class: 'fx-sc__pinfo' }, h('b', null, p.name), h('small', null, [p.meta, note].filter(Boolean).join(' · '))),
+      h('div', { class: 'fx-sc__pinfo' }, h('b', null, p.name, todayChip(p)), h('small', null, [p.meta, note].filter(Boolean).join(' · '))),
       injChip(p.inj),
       selected ? h('span', { class: 'fx-sc__ord' }, '✓') : null,
+    );
+
+  // Native-looking segmented control (a row of buttons) instead of a dropdown
+  const segmented = (options, value, onpick, label) =>
+    h(
+      'div',
+      { class: 'fx-sc__seg', role: 'group', 'aria-label': label },
+      options.map(([v, t]) => h('button', { type: 'button', class: 'fx-sc__segb', 'aria-pressed': String(v === value), onclick: () => onpick(v) }, t)),
     );
 
   const lineupView = () => {
@@ -890,10 +1110,37 @@
                 ),
               )
             : h('p', { class: 'fx-sc__muted' }, 'No bench player is eligible for this slot.'),
+          h('label', { class: 'fx-sc__lbl' }, '3 · Start checking'),
+          segmented(
+            LEAD_OPTIONS.map((m) => [m, m >= 60 ? `${m / 60} h` : `${m} min`]),
+            L.atTime ? null : L.lead,
+            (m) => {
+              L.lead = m;
+              L.atTime = '';
+              renderModal();
+            },
+            'Minutes before tip-off',
+          ),
+          h(
+            'div',
+            { class: 'fx-sc__dtrow' },
+            h('input', {
+              type: 'text',
+              inputmode: 'numeric',
+              class: 'fx-sc__dt fx-sc__tm',
+              placeholder: 'or HH:MM',
+              value: L.atTime,
+              'aria-label': 'Start checking at a fixed time, 24-hour HH:MM',
+              onchange: (e) => {
+                L.atTime = e.target.value.trim();
+                renderModal();
+              },
+            }),
+          ),
           h(
             'div',
             { class: 'fx-sc__preview' },
-            `Checks every minute from ${fmtWhen(runAt)} (5 min before tip-off) until tip-off at ${fmtWhen(tipoff)}. OUT tag: swap. P tag or no tag: he plays, nothing changes. Q / D: keeps checking.`,
+            `Checks every minute from ${fmtWhen(runAt)} until tip-off at ${fmtWhen(tipoff)}. OUT tag: swap. P tag or no tag: he plays, nothing changes. Q / D: keeps checking.`,
           ),
           h(
             'label',
@@ -916,6 +1163,213 @@
             state.saving ? 'Scheduling…' : !L.sub ? 'Pick a bench player' : state.dryRun ? 'Schedule Dry-Run' : 'Schedule Conditional Swap',
           ),
         ),
+    );
+  };
+
+  const activateView = () => {
+    const L = state.lineup;
+    const A = state.act;
+    if (L.loading && !L.roster) return h('div', { class: 'fx-sc__body' }, h('p', { class: 'fx-sc__muted' }, 'Loading your roster…'));
+    if (!L.roster) {
+      return h('div', { class: 'fx-sc__body' }, L.err && h('div', { class: 'fx-sc__err' }, L.err), h('button', { type: 'button', class: 'fx-sc__cta', onclick: loadLineupRoster }, 'Load my roster'));
+    }
+    if (!A.date) A.date = toLocalInput(Date.now()).slice(0, 10);
+    const { players } = L.roster;
+    const stage = !A.ir ? 0 : !A.drop ? 1 : 2;
+    const plan = planMoves(players, A.drop?.id, A.ir ? fullMoves() : []);
+    const valid = Boolean(A.ir && A.drop && plan.errs.every((e) => !e));
+    const runAt = parseWhen(A.date, A.time);
+    const stOf = (p) => plan.state.get(p.id) || { posId: p.posId, stId: p.statusId };
+    const redraw = () => renderModal();
+
+    // Default run time: the first game that starts among the players involved (IR player, dropped, moved, swapped with)
+    const defaultRunTime = () => {
+      if (A.timeTouched) return;
+      const ids = new Set([A.ir.id, A.drop.id]);
+      for (const m of A.moves) {
+        ids.add(m.id);
+        if (m.dest.startsWith('swap:')) ids.add(m.dest.slice(5));
+      }
+      const games = players.filter((p) => ids.has(p.id) && p.game && p.game > Date.now() + 60000).map((p) => p.game);
+      if (!games.length) return;
+      const first = toLocalInput(Math.min(...games));
+      A.date = first.slice(0, 10);
+      A.time = first.slice(11, 16);
+    };
+
+    // What is recorded so far, in the order the Worker runs it
+    const moveText = (m) => `${players.find((p) => p.id === m.id)?.name} → ${moveForWorker(m, players).label}`;
+    const lines = [];
+    if (A.drop) lines.push(`Drop ${A.drop.name}`);
+    if (A.ir) lines.push(`${A.ir.name} → bench`);
+    for (const m of A.moves) lines.push(moveText(m));
+    const finalLines = valid ? [`Drop ${A.drop.name}`, ...netChanges(players, A.drop.id, fullMoves())] : lines;
+    const undo = () => {
+      A.sel = null;
+      if (A.moves.length) A.moves.pop();
+      else if (A.drop) A.drop = null;
+      else A.ir = null;
+      redraw();
+    };
+
+    // Pick a player, then tap where he goes on the roster itself: an empty slot, an active player to swap with, or the
+    // Bench / Injured reserve header. Spots he cannot go to are greyed out.
+    const selP = stage === 2 && A.sel ? players.find((p) => p.id === A.sel) : null;
+    const targets = new Set(selP ? destOptions(selP, plan.state, plan.free).map((o) => o.dest) : []);
+    const moveTo = (dest) => {
+      A.moves.push({ id: selP.id, dest });
+      A.sel = null;
+      redraw();
+    };
+
+    const rosterRow = (p, slot, { interactive, dest }) => {
+      const isSel = Boolean(selP && p?.id === selP.id);
+      let tappable = false;
+      if (interactive) {
+        if (stage === 0) tappable = p?.statusId === '3';
+        else if (stage === 1) tappable = Boolean(p) && p.statusId !== '3';
+        else tappable = selP ? isSel || Boolean(dest && targets.has(dest)) : Boolean(p);
+      }
+      const grey = interactive && (stage < 2 ? Boolean(p) && !tappable : Boolean(selP) && !tappable);
+      const cls = `fx-sc__rrow${p ? '' : ' is-empty'}${tappable ? ' is-tap' : ''}${grey ? ' is-off' : ''}${isSel ? ' is-sel' : ''}${selP && !isSel && tappable ? ' is-target' : ''}`;
+      const inner = [
+        h('span', { class: 'fx-sc__rslot' }, slot),
+        p?.photo ? h('img', { class: 'fx-sc__pimg', src: p.photo, alt: '' }) : h('div', { class: 'fx-sc__pimg' }),
+        h('div', { class: 'fx-sc__pinfo' }, h('b', null, p ? p.name : selP && tappable ? 'Move here' : 'Empty', todayChip(p)), p && h('small', null, p.meta)),
+        p && injChip(p.inj),
+      ];
+      if (!tappable) return h('div', { class: cls }, inner);
+      return h(
+        'button',
+        {
+          type: 'button',
+          class: cls,
+          onclick: () => {
+            if (stage === 0) A.ir = p;
+            else if (stage === 1) A.drop = p;
+            else if (selP) {
+              if (isSel) A.sel = null;
+              else return moveTo(dest);
+            } else A.sel = p.id;
+            redraw();
+          },
+        },
+        inner,
+      );
+    };
+
+    // Roster page layout: active slots in roster order (a slot nobody fills is empty), then bench and injured reserve
+    const rosterBlock = ({ interactive }) => {
+      const left = players.filter((p) => p.id !== A.drop?.id);
+      const active = left.filter((p) => stOf(p).stId === '1');
+      const used = new Set();
+      const activeRows = players
+        .filter((p) => p.statusId === '1')
+        .map((slotOwner) => {
+          const hit = active.find((p) => !used.has(p.id) && stOf(p).posId === slotOwner.posId);
+          if (hit) used.add(hit.id);
+          const slot = posNameOf(slotOwner.posId);
+          return hit ? rosterRow(hit, slot, { interactive, dest: `swap:${hit.id}` }) : rosterRow(null, slot, { interactive, dest: `pos:${slotOwner.posId}` });
+        });
+      const inSlot = (stId) => left.filter((p) => stOf(p).stId === stId).sort((a, b) => players.indexOf(a) - players.indexOf(b));
+      const head = (title, dest) => {
+        if (!(interactive && selP)) return h('div', { class: 'fx-sc__rhead' }, title);
+        const ok = targets.has(dest);
+        return ok
+          ? h('button', { type: 'button', class: 'fx-sc__rhead fx-sc__rhead--target', onclick: () => moveTo(dest) }, `${title} · move here`)
+          : h('div', { class: 'fx-sc__rhead is-off' }, title);
+      };
+      const rowsOf = (stId, slot) => inSlot(stId).map((p) => rosterRow(p, slot, { interactive, dest: null }));
+      const irSection = [head('Injured reserve', 'ir'), rowsOf('3', 'IR')];
+      return h(
+        'div',
+        { class: 'fx-sc__roster' },
+        interactive && stage === 0 && irSection, // the IR players come first while one has to be picked
+        A.drop &&
+          h('div', { class: 'fx-sc__rrow is-dropped' }, h('span', { class: 'fx-sc__rslot' }, 'Drop'), A.drop.photo ? h('img', { class: 'fx-sc__pimg', src: A.drop.photo, alt: '' }) : h('div', { class: 'fx-sc__pimg' }), h('div', { class: 'fx-sc__pinfo' }, h('b', null, A.drop.name), h('small', null, 'dropped from the roster'))),
+        head('Active', null),
+        activeRows,
+        head('Bench', 'bench'),
+        rowsOf('2', 'Bn'),
+        !(interactive && stage === 0) && irSection,
+      );
+    };
+
+    if (A.view === 'review' && valid) {
+      return h(
+        'div',
+        { class: 'fx-sc__body' },
+        L.err && h('div', { class: 'fx-sc__err' }, L.err),
+        h('button', { type: 'button', class: 'fx-sc__link', onclick: () => ((A.view = 'build'), redraw()) }, '‹ Back to the roster'),
+        h(
+          'div',
+          { class: 'fx-sc__preview' },
+          h('b', null, 'Summary'),
+          h('div', null, `${Number.isFinite(runAt) ? fmtWhen(runAt) : 'At the chosen time'}: if ${A.ir.name} has no injury tag or is P:`),
+          h('ol', null, finalLines.map((l) => h('li', null, l))),
+          h('div', null, 'Any other status (Q, D, OUT…): nothing changes and nobody is dropped.'),
+        ),
+        h('label', { class: 'fx-sc__lbl' }, 'When to run (date + 24h time)'),
+        h(
+          'div',
+          { class: 'fx-sc__dtrow' },
+          h('input', { type: 'date', class: 'fx-sc__dt', value: A.date, onchange: (e) => ((A.date = e.target.value), (A.timeTouched = true), redraw()) }),
+          h('input', {
+            type: 'text',
+            inputmode: 'numeric',
+            class: 'fx-sc__dt fx-sc__tm',
+            placeholder: 'HH:MM',
+            value: A.time,
+            'aria-label': 'Time, 24-hour HH:MM',
+            onchange: (e) => ((A.time = e.target.value), (A.timeTouched = true), redraw()),
+          }),
+        ),
+        h('label', { class: 'fx-sc__lbl' }, 'Your roster after the moves'),
+        rosterBlock({ interactive: false }),
+        h(
+          'label',
+          { class: 'fx-sc__chk' },
+          h('input', {
+            type: 'checkbox',
+            checked: state.dryRun,
+            onchange: (e) => {
+              state.dryRun = e.target.checked;
+              redraw();
+            },
+          }),
+          h('span', null, h('b', null, 'Safe Dry-Run (Test Mode)'), h('small', null, 'Runs every check at the chosen time and reports what it would do. Never drops anyone')),
+        ),
+        !isLiveConfigured() && h('div', { class: 'fx-sc__banner' }, 'Demo Mode (saved locally). Connect your Cloudflare Worker in Settings for real background checks.'),
+        h('div', { class: 'fx-sc__muted' }, 'Everything is checked with Fantrax first; the drop is skipped if the moves would fail.'),
+        h('button', { type: 'button', class: 'fx-sc__cta', disabled: state.saving, onclick: submitActivate }, state.saving ? 'Scheduling…' : state.dryRun ? 'Schedule Dry-Run' : 'Approve & Schedule'),
+      );
+    }
+
+    const hint = [
+      '1 · Tap your injured-reserve player. The moves run only once he is healthy (no injury tag or P).',
+      `2 · Tap the player to drop if ${A.ir?.name} is healthy.`,
+      selP
+        ? targets.size
+          ? `Tap where ${selP.name} should go: an empty slot, a player to swap with, or the Bench / IR heading. Greyed spots are not possible.`
+          : `No move is possible for ${selP.name} right now. Open a slot first (move an active player to the bench), or tap him again to cancel.`
+        : '3 · Tap a player to move him. Each move is recorded.',
+    ][stage];
+
+    return h(
+      'div',
+      { class: 'fx-sc__body' },
+      L.err && h('div', { class: 'fx-sc__err' }, L.err),
+      h('div', { class: 'fx-sc__preview' }, hint),
+      lines.length > 0 &&
+        h(
+          'div',
+          { class: 'fx-sc__log' },
+          h('div', { class: 'fx-sc__logtop' }, h('b', null, 'Recorded'), h('button', { type: 'button', class: 'fx-sc__del', onclick: undo }, 'Undo')),
+          A.ir && h('div', { class: 'fx-sc__muted' }, `Only if ${A.ir.name} has no injury tag or is P`),
+          h('ol', null, lines.map((l) => h('li', null, l))),
+        ),
+      rosterBlock({ interactive: true }),
+      valid && h('button', { type: 'button', class: 'fx-sc__cta', onclick: () => ((A.view = 'review'), (A.sel = null), defaultRunTime(), redraw()) }, 'Review & schedule ›'),
     );
   };
 
@@ -978,6 +1432,19 @@
           'button',
           {
             type: 'button',
+            'aria-selected': String(state.tab === 'activate'),
+            onclick: () => {
+              state.tab = 'activate';
+              if (!state.lineup.roster) loadLineupRoster();
+              else renderModal();
+            },
+          },
+          'IR',
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
             'aria-selected': String(state.tab === 'queue'),
             onclick: () => {
               state.tab = 'queue';
@@ -1000,10 +1467,14 @@
         ),
       ),
       state.error && h('div', { class: 'fx-sc__err' }, state.error),
-      state.tab === 'compose' ? composeView() : state.tab === 'settings' ? settingsView() : state.tab === 'lineup' ? lineupView() : queueView(),
+      state.tab === 'compose' ? composeView() : state.tab === 'settings' ? settingsView() : state.tab === 'lineup' ? lineupView() : state.tab === 'activate' ? activateView() : queueView(),
     );
 
+    const prevSheet = backdrop.querySelector('.fx-sc-sheet');
+    const scrollTop = prevSheet && prevSheet.dataset.tab === state.tab ? prevSheet.scrollTop : 0;
+    sheet.dataset.tab = state.tab;
     backdrop.replaceChildren(sheet);
+    sheet.scrollTop = scrollTop;
   };
 
   // ---- Injecting UI triggers into Fantrax ----
@@ -1092,8 +1563,9 @@
 
   const syncEntryBadges = () => {
     const pendingCount = state.jobs.filter((j) => j.status === 'pending').length;
-    // Place a clean clock button right next to the top-right filter icon (`div[tab-icon-group]`) on Players & Roster
-    for (const host of document.querySelectorAll('app-league-players div[tab-icon-group], app-league-team-roster div[tab-icon-group]')) {
+    document.querySelectorAll(':is(app-league-players, app-league-warriors) .fx-sc-pill').forEach((el) => el.remove());
+    // Place a clean clock button right next to the top-right filter icon (`div[tab-icon-group]`) on the Roster page only
+    for (const host of document.querySelectorAll('app-league-team-roster div[tab-icon-group]')) {
       let pill = host.querySelector('.fx-sc-pill');
       if (!pill) {
         pill = h(

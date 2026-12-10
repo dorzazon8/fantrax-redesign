@@ -1255,10 +1255,10 @@
   };
 
   const rowIdOf = (row) => row.querySelector('.scorer__image')?.style.backgroundImage.match(/\/hs(\w+?)_/)?.[1];
-  const playerRow = (id) => [...document.querySelectorAll('app-league-players .i-table__body .i-table__row')].find((r) => rowIdOf(r) === id);
+  const playerRow = (id) => [...document.querySelectorAll(':is(app-league-players, app-league-warriors) .i-table__body .i-table__row')].find((r) => rowIdOf(r) === id);
   const nameLink = (row) => row?.querySelector('.scorer__info__name a');
   const addButton = (row) => [...(row?.querySelectorAll('player-tx button') ?? [])].find((b) => b.querySelector('mat-icon')?.textContent.trim() === 'add');
-  const searchBox = () => document.querySelector('app-league-players input.mat-mdc-input-element');
+  const searchBox = () => document.querySelector(':is(app-league-players, app-league-warriors) input.mat-mdc-input-element');
   const onPlayers = () => /\/players(;|\/?$)/.test(location.pathname);
   // matrix parameters (;searchName=...) come and go with the Players page filters, so they are not part of the route
   const route = () => location.pathname.replace(/;.*$/, '') + location.search;

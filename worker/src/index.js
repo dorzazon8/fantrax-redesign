@@ -170,6 +170,13 @@ export class TxScheduler extends DurableObject {
   async createJob(body) {
     const { leagueId, teamId, runAt, tz, dryRun = false, retry = true, kind = 'claim', cond = null } = body || {};
     let { add, drop } = body || {};
+    if (kind === 'activate') {
+      // "When <ir> (on IR) is healthy, drop <drop>, then apply <moves> (to active | bench | ir) in order": <ir> is stored as `add`
+      const okMoves = Array.isArray(cond?.moves) && cond.moves.length > 0 && cond.moves.every((m) => m?.player?.id && ['active', 'bench', 'ir'].includes(m.to));
+      if (!cond?.drop?.id || !okMoves) return json({ error: 'Missing cond.drop or cond.moves [{player, to: active | bench | ir}]' }, 400);
+      add = cond.ir?.id ? cond.ir : cond.moves[0].player;
+      drop = cond.drop;
+    }
     if (kind === 'lineup') {
       // "If <watch> gets the OUT tag, start <sub> in his slot": watch is stored as `drop`, sub as `add`
       if (!cond?.watch?.id || !cond.sub?.id || !cond.tipoff) return json({ error: 'Missing cond.watch, cond.sub or cond.tipoff' }, 400);
@@ -204,10 +211,10 @@ export class TxScheduler extends DurableObject {
       Number(runAt),
       String(tz || 'Asia/Jerusalem'),
       dryRun ? 1 : 0,
-      retry ? 1 : 0,
+      retry && kind !== 'activate' ? 1 : 0, // a drop is never re-run automatically
       now,
-      kind === 'lineup' ? 'lineup' : 'claim',
-      kind === 'lineup' ? JSON.stringify(cond) : '',
+      kind === 'lineup' || kind === 'activate' ? kind : 'claim',
+      kind === 'lineup' || kind === 'activate' ? JSON.stringify(cond) : '',
     );
     await this.syncNextAlarm();
     const saved = [...this.sql.exec(`SELECT * FROM jobs WHERE id = ?`, id)][0];
@@ -244,7 +251,125 @@ export class TxScheduler extends DurableObject {
   }
 
   executeSingleJob(r) {
+    if (r.kind === 'activate') return this.executeActivateJob(r);
     return r.kind === 'lineup' ? this.executeLineupJob(r) : this.executeClaimJob(r);
+  }
+
+  // Drop one player, then reorganise the roster with chained moves (to active / bench / IR). Players coming off IR must
+  // be healthy (no injury tag or P) or nothing happens. Everything is validated first (the slot plan, then Fantrax's
+  // own roster check and drop confirmation); the drop is only sent when the whole plan is expected to succeed.
+  // Dry-run never sends the drop.
+  async executeActivateJob(r) {
+    const fxRm = this.getFxRm();
+    if (!fxRm) throw new Error('Missing FX_RM cookie');
+    const cond = JSON.parse(r.cond || '{}');
+    const now = Date.now();
+    const roster = await loadRoster(r.league_id, r.team_id, r.tz, fxRm);
+    const nothing = 'Nothing was dropped';
+    const find = (rows, id) => rows.find((x) => x.scorer.scorerId === id);
+    const nameOf = (row, fallback) => row?.scorer?.shortName || row?.scorer?.name || fallback;
+
+    const drop = find(roster.rows, cond.drop.id);
+    if (!drop) return { status: 'failed', code: 'DROP_GONE', msg: `${cond.drop.name} is no longer on the roster. ${nothing}` };
+
+    for (const m of cond.moves) {
+      if (!find(roster.rows, m.player.id)) return { status: 'failed', code: 'NOT_ON_ROSTER', msg: `${m.player.name} is no longer on the roster. ${nothing}` };
+    }
+    // The condition: the IR player must still be on IR and healthy (no injury tag or P)
+    if (cond.ir?.id) {
+      const irRow = find(roster.rows, cond.ir.id);
+      if (!irRow) return { status: 'failed', code: 'NOT_ON_ROSTER', msg: `${cond.ir.name} is no longer on the roster. ${nothing}` };
+      if (irRow.statusId !== '3') return { status: 'skipped', code: 'NOT_ON_IR', msg: `${cond.ir.name} is not on injured reserve anymore. ${nothing}` };
+      const inj = injuryOf(irRow.scorer.icons);
+      if (inj && inj.code !== 'P') return { status: 'skipped', code: 'STILL_INJURED', msg: `${hhmm(now, r.tz)} ${cond.ir.name} is still ${inj.code}: no moves, ${nothing.toLowerCase()}` };
+    }
+
+    // Slot plan: the dropped player's active slot opens up, "to active" takes an open slot the player is eligible for,
+    // "to bench" / "to IR" free the slot he leaves (same rules as the app)
+    const slots = new Map(roster.rows.map((x) => [x.scorer.scorerId, { posId: x.posId, stId: x.statusId }]));
+    const free = drop.statusId === '1' ? [drop.posId] : [];
+    slots.delete(cond.drop.id);
+    const want = { active: '1', bench: '2', ir: '3' };
+    const bad = (code, msg) => ({ status: 'failed', code, msg: `${msg}. ${nothing}` });
+    for (const m of cond.moves) {
+      const row = find(roster.rows, m.player.id);
+      const cur = slots.get(m.player.id);
+      const to = want[m.to];
+      if (!cur) return bad('BAD_PLAN', `${m.player.name} cannot be moved after being dropped`);
+      if (!row.eligibleStatusIds?.includes(to)) return bad('CANNOT_MOVE', `${m.player.name} cannot be moved to ${m.to}`);
+      if (m.swap) {
+        // Swap with an active player: he takes that slot, the other player goes to the bench
+        const other = slots.get(m.swap.id);
+        const otherRow = find(roster.rows, m.swap.id);
+        if (!other || other.stId !== '1') return bad('BAD_PLAN', `${m.swap.name} is not in the active lineup at that point`);
+        if (!row.eligiblePosIds?.includes(other.posId)) return bad('NOT_ELIGIBLE', `${m.player.name} is not eligible for ${m.swap.name}'s slot`);
+        if (!otherRow.eligibleStatusIds?.includes('2')) return bad('CANNOT_MOVE', `${m.swap.name} cannot be moved to the bench`);
+        slots.set(m.swap.id, { posId: other.posId, stId: '2' });
+        slots.set(m.player.id, { posId: other.posId, stId: '1' });
+        continue;
+      }
+      if (cur.stId === to && !m.posId) return bad('BAD_PLAN', `${m.player.name} is already ${m.to === 'ir' ? 'on IR' : m.to === 'bench' ? 'on the bench' : 'active'} at that point`);
+      let posId = cur.posId;
+      if (to === '1') {
+        const at = free.findIndex((f) => (m.posId ? f === m.posId : row.eligiblePosIds?.includes(f)) && row.eligiblePosIds?.includes(f));
+        if (at < 0) return bad('NO_SLOT', `No open active slot ${m.player.name} can play`);
+        posId = free.splice(at, 1)[0];
+        if (cur.stId === '1') free.push(cur.posId);
+      } else {
+        if (cur.stId === '1') free.push(cur.posId);
+        if (!row.eligiblePosIds?.includes(posId)) posId = row.eligiblePosIds?.[0] || posId;
+      }
+      slots.set(m.player.id, { posId, stId: to });
+    }
+    const fieldMap = Object.fromEntries([...slots].map(([id, v]) => [id, v]));
+    const rosterCall = (map, period, extra) => ({
+      method: 'confirmOrExecuteTeamRosterChanges',
+      data: { rosterLimitPeriod: period, fantasyTeamId: r.team_id, daily: false, adminMode: false, fieldMap: map, applyToFuturePeriods: true, ...extra },
+    });
+
+    // Read-only checks first: Fantrax validates the resulting roster, and confirms the drop on its own
+    const pre = await fantraxRpc(r.league_id, r.tz, fxRm, [rosterCall(fieldMap, roster.period, { confirm: true })]);
+    const illegal = pre.responses?.[0]?.data?.fantasyResponse?.illegalRosterMsgs;
+    if (illegal?.length) return { status: 'failed', code: 'ILLEGAL_ROSTER', msg: `${illegal.map(stripHtml).join(' — ')}. ${nothing}` };
+    const dropCheck = await fantraxRpc(r.league_id, r.tz, fxRm, [
+      { method: 'getClaimDropConfirmInfo', data: { transactionSets: [{ transactions: [{ type: 'DROP', scorerId: cond.drop.id, teamId: r.team_id }] }] } },
+    ]);
+    const dd = dropCheck.responses?.[0]?.data || {};
+    if (!dd.confirmResponses?.[0]) {
+      const e = dd.txResponses?.[0];
+      const msg = [e?.genericMessage, ...(e?.detailMessages || [])].map(stripHtml).filter(Boolean).join(' — ');
+      return { status: 'failed', code: e?.code || 'DROP_REJECTED', msg: `${msg || 'Fantrax would not confirm the drop'}. ${nothing}` };
+    }
+
+    const plan = `drop ${cond.drop.name}, then ${cond.moves.map((m) => `${m.player.name} → ${m.label || m.to}`).join(', ')}`;
+    if (r.dry_run) return { status: 'dry_run_ok', code: 'DRY_RUN', msg: `Dry-run ${hhmm(now, r.tz)}: would ${plan}. All checks passed. Nothing sent.` };
+
+    const dropRes = await fantraxRpc(r.league_id, r.tz, fxRm, [
+      { method: 'createClaimDrop', data: { transactionSets: [{ transactions: [{ type: 'DROP', scorerId: cond.drop.id, teamId: r.team_id, doConfirm: true }] }] } },
+    ]);
+    const tx = dropRes.responses?.[0]?.data?.txResponses?.[0];
+    if (tx?.code !== 'EXECUTED') {
+      const msg = [tx?.genericMessage, ...(tx?.detailMessages || [])].map(stripHtml).filter(Boolean).join(' — ');
+      return { status: 'failed', code: tx?.code || 'DROP_FAILED', msg: `${msg || 'Drop was not executed'}. No moves were made` };
+    }
+
+    let lastMsg = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 2000));
+      try {
+        const fresh = await loadRoster(r.league_id, r.team_id, r.tz, fxRm);
+        const map = Object.fromEntries(fresh.rows.map((x) => [x.scorer.scorerId, { posId: x.posId, stId: x.statusId }]));
+        for (const [id, v] of Object.entries(fieldMap)) if (map[id]) map[id] = v;
+        const exec = await fantraxRpc(r.league_id, r.tz, fxRm, [rosterCall(map, fresh.period, {})]);
+        const data = exec.responses?.[0]?.data || {};
+        const done = Number(data.lineupChangesExecuted) > 0 || (data.fantasyResponse && !data.fantasyResponse.showConfirmWindow && !data.fantasyResponse.illegalRosterMsgs?.length);
+        if (done) return { status: 'executed', code: 'EXECUTED', msg: stripHtml(data.lineupChangesExecutedText) || `Done: ${plan}` };
+        lastMsg = data.fantasyResponse?.illegalRosterMsgs?.map(stripHtml).join(' — ') || 'Fantrax did not apply the moves';
+      } catch (err) {
+        lastMsg = String(err?.message || err);
+      }
+    }
+    return { status: 'failed', code: 'MOVE_FAILED', msg: `${nameOf(drop, cond.drop.name)} WAS dropped but the roster moves failed (${lastMsg}). Set the lineup manually` };
   }
 
   // Conditional lineup swap, checked every minute from 5 min before the watched starter's tip-off until tip-off:

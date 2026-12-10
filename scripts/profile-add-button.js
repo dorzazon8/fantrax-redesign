@@ -18,7 +18,7 @@
 
   const listStatus = (id) => {
     if (!id) return null;
-    for (const row of document.querySelectorAll('app-league-players .i-table__body .i-table__row[data-fx-st]')) {
+    for (const row of document.querySelectorAll(':is(app-league-players, app-league-warriors) .i-table__body .i-table__row[data-fx-st]')) {
       if (idOf(row.querySelector('.scorer__image')) === id) return row.dataset.fxSt;
     }
     return null;

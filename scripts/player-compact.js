@@ -12,7 +12,7 @@
 
   const PAGES = [
     { root: 'app-league-team-roster', scroller: '.i-table__body' },
-    { root: 'app-league-players', scroller: '.i-table__body' },
+    { root: ':is(app-league-players, app-league-warriors)', scroller: '.i-table__body, league-warriors-stats-table .i-table' },
     { root: 'app-league-livescoring', scroller: 'ultimate-table > section' },
   ];
 

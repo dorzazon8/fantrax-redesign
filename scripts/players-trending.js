@@ -18,7 +18,7 @@
   const leagueId = () => location.pathname.match(/league\/(\w+)/)?.[1];
 
   const onStatsTab = () => {
-    const root = document.querySelector('app-league-players');
+    const root = document.querySelector(':is(app-league-players, app-league-warriors)');
     const selected = root?.querySelector('.tabs__item--selected');
     return !!root && !!selected && /^stats$/i.test(selected.textContent.trim());
   };
@@ -112,7 +112,7 @@
   };
 
   const sync = () => {
-    const anchor = onStatsTab() ? document.querySelector('app-league-players .fx-layout__pane--tab-group') : null;
+    const anchor = onStatsTab() ? document.querySelector(':is(app-league-players, app-league-warriors) .fx-layout__pane--tab-group') : null;
     if (!anchor) {
       node?.remove();
       node = null;

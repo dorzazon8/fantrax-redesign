@@ -32,7 +32,7 @@
   };
 
   const sync = () => {
-    const table = document.querySelector('app-league-players league-players-table .i-table');
+    const table = document.querySelector(':is(app-league-players, app-league-warriors) :is(league-players-table, league-warriors-stats-table) .i-table');
     const header = table?.querySelector('.i-table__header');
     if (!header) return;
     const heads = [...header.children];

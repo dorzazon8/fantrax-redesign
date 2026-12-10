@@ -7,7 +7,7 @@
   const applied = new WeakSet();
 
   const sync = () => {
-    const root = document.querySelector('app-league-players');
+    const root = document.querySelector(':is(app-league-players, app-league-warriors)');
     const group = root?.querySelector('pill-group[aria-label="Scoring Category"]');
     if (!root || !group || applied.has(root)) return;
     const standard = [...group.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Standard');
