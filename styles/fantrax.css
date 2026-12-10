@@ -1808,20 +1808,6 @@ body:has(:is(app-league-players, app-league-warriors)) {
 /* Team picker: flat {
   margin: 0 12px;
 }
-/* The filters and Trending scroll away with the page, then the player list fills the whole screen
-   (Fantrax pins the block to the viewport and leaves the list only what is left below the filters) */
-app-league-warriors .league-warriors__screen {
-  position: static !important;
-  height: auto !important;
-}
-/* One scroll: the list is pinned and only scrolls sideways itself; scripts/players-scroll.js drives it from the page scroll */
-app-league-warriors league-warriors-stats-table {
-  position: sticky !important;
-  top: 0;
-  z-index: 2;
-  flex: none !important;
-  height: calc(100dvh - 24px) !important;
-}
 /* Tabs: ESPN-style underline */
 :is(app-league-players, app-league-warriors) .fx-layout__pane--tab-group {
   margin: 0 12px;
@@ -4804,12 +4790,55 @@ body.theme--dark .fx-sc__ord {
   font-size: 1.25rem;
 }
 
-app-league-warriors league-warriors-stats-table .i-table {
-  overflow-y: hidden !important;
+/* ===== Players page: one scroll, the list's own ===================================================================
+   The player list is the only scroller (native, so it stays smooth) and fills the screen. The filters and Trending sit
+   on top of it and slide away with the first part of the scroll (scripts/players-scroll.js sets --fx-collapse); the
+   list leaves --fx-hdr of room at its start for them. The page itself does not scroll. */
+html[data-fx-players],
+html[data-fx-players] body {
+  height: 100dvh;
+  overflow: hidden;
 }
-/* Gives the pinned list room to travel through the whole page (padding would not count for the pinned element) */
-app-league-warriors .league-warriors__screen::after {
+app-league-warriors .league-warriors__screen {
+  position: relative !important;
+  height: calc(100dvh - var(--fx-screen-top, 160px)) !important;
+  overflow: clip; /* the filters slide up under the page title, not over it */
+}
+app-league-warriors .league-warriors__screen > :not(league-warriors-stats-table) {
+  position: relative;
+  z-index: 2;
+  background: #fff;
+  transform: translateY(calc(var(--fx-collapse, 0) * -1px));
+  will-change: transform;
+}
+body.theme--dark app-league-warriors .league-warriors__screen > :not(league-warriors-stats-table) {
+  background: var(--fx-bg);
+}
+app-league-warriors league-warriors-stats-table {
+  position: absolute !important;
+  inset: 0;
+  z-index: 1;
+  height: auto !important;
+}
+app-league-warriors league-warriors-stats-table .i-table {
+  flex: 1;
+  min-height: 0;
+}
+/* Room for the filters at the start of the list: the column titles then stick at the top once it scrolls up, and the
+   rows (positioned by Fantrax from the top of the list) are moved down by the same amount */
+app-league-warriors league-warriors-stats-table .i-table::before {
   content: '';
-  flex: none;
-  height: var(--fx-list-pad, 0);
+  display: block;
+  grid-column: 1 / -1;
+  height: var(--fx-hdr, 0px);
+}
+app-league-warriors league-warriors-stats-table .i-table__body .i-table__row {
+  margin-top: var(--fx-hdr, 0px);
+}
+/* Clearance for the floating nav bar after the last row */
+app-league-warriors league-warriors-stats-table .i-table::after {
+  content: '';
+  display: block;
+  grid-column: 1 / -1;
+  height: 96px;
 }

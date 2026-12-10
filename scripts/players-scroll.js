@@ -1,10 +1,9 @@
-// Players page, one scroll for the whole page:
-//  1. Fantrax snaps the page with a smooth window.scrollTo as soon as you start scrolling, jumping past the
-//     filters straight to the list. Those programmatic smooth scrolls are dropped here so the page scrolls continuously.
-//  2. The list used to scroll on its own inside the page. It is pinned (CSS) and its own vertical scrolling is off; the
-//     page scroll is mapped onto it instead, and the page is made as tall as the full list so a single scroll drives both.
-// The scroll handler only does a subtraction and one scrollTop write: the measurements are cached and refreshed when the
-// list or the window changes size, so scrolling never forces a layout by itself.
+// Players page, one scroll for the whole page, kept native so it stays smooth:
+//  - The player list is the only scroller and fills the screen (CSS, "Players page: one scroll"). The filters and
+//    Trending sit on top of it and slide up with the first part of the scroll (--fx-collapse = how far it has scrolled,
+//    up to their height); the list keeps that much room (--fx-hdr) at its start and moves its rows down by it.
+//  - Fantrax works out which rows to draw from the list's scrollTop, so that value is reported without the room for the
+//    filters (the rows are moved down by exactly that amount), and the page-level smooth scroll Fantrax triggers is dropped.
 (() => {
   if (window.__fxPlayersScroll) return;
   window.__fxPlayersScroll = true;
@@ -17,58 +16,86 @@
   };
 
   const ROOT = 'app-league-warriors';
+  const scrollTopOf = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollTop');
   let table = null;
-  let body = null;
-  let pinnedAt = 0;
-  let scrollable = 0;
-  let measureQueued = false;
-  let lastTop = -1; // reading scrollTop would force a layout on every scroll event
+  let screen = null;
+  let hdr = 0;
+  let lastCollapse = -1;
+  let queued = false;
 
-  // Layout reads: where the list gets pinned and how far it can scroll
+  const rawTop = () => scrollTopOf.get.call(table);
+
+  // Layout reads, only when the layout changes: the height of the filters + Trending and where the screen starts
   const measure = () => {
-    measureQueued = false;
+    queued = false;
     const pane = document.querySelector(`${ROOT} league-warriors-stats-table`);
     const t = pane?.querySelector('.i-table');
-    const screen = pane?.parentElement;
-    const prev = pane?.previousElementSibling;
-    if (!t || !screen || !prev) return;
+    const sc = pane?.parentElement;
+    if (!t || !sc) return;
+    if (!document.documentElement.hasAttribute('data-fx-players')) {
+      document.documentElement.setAttribute('data-fx-players', '');
+      nativeScrollTo(0, 0);
+    }
     if (t !== table) {
       table = t;
-      lastTop = -1;
-      body = t.querySelector('.i-table__body');
-      if (body) resizeObserver.observe(body);
+      screen = sc;
+      hdr = 0; // a freshly drawn page has none of the variables yet
+      lastCollapse = -1;
+      // Fantrax sees the list scrolled by (real - hdr), so the rows it draws match the rows moved down by hdr
+      Object.defineProperty(t, 'scrollTop', {
+        configurable: true,
+        get: () => Math.max(0, rawTop() - hdr),
+        set: (v) => scrollTopOf.set.call(t, v + hdr),
+      });
+      t.addEventListener('scroll', follow, { passive: true });
+      resizeObserver.observe(sc);
+      childObserver.disconnect();
+      childObserver.observe(sc, { childList: true }); // Trending is added after the page is drawn
     }
-    scrollable = Math.max(0, t.scrollHeight - t.clientHeight);
-    const pad = `${Math.round(scrollable + 24)}px`;
-    if (screen.style.getPropertyValue('--fx-list-pad') !== pad) screen.style.setProperty('--fx-list-pad', pad);
-    const gap = parseFloat(getComputedStyle(screen).rowGap) || 0;
-    pinnedAt = prev.getBoundingClientRect().bottom + window.scrollY + gap;
+    for (const el of sc.children) if (el !== pane) resizeObserver.observe(el);
+    let h = 0;
+    for (const el of sc.children) if (el !== pane) h = Math.max(h, el.offsetTop + el.offsetHeight);
+    h = h ? h + (parseFloat(getComputedStyle(sc).rowGap) || 0) : 0;
+    if (h !== hdr) {
+      const wasTop = rawTop();
+      hdr = h;
+      sc.style.setProperty('--fx-hdr', `${h}px`);
+      if (wasTop < h) scrollTopOf.set.call(t, 0);
+    }
+    // The page does not scroll, so the screen starts where it is now
+    const top = Math.round(sc.getBoundingClientRect().top + window.scrollY);
+    if (sc.style.getPropertyValue('--fx-screen-top') !== `${top}px` && top > 0) sc.style.setProperty('--fx-screen-top', `${top}px`);
     follow();
   };
 
   const queueMeasure = () => {
-    if (measureQueued) return;
-    measureQueued = true;
+    if (queued) return;
+    queued = true;
     requestAnimationFrame(measure);
   };
 
   const resizeObserver = new ResizeObserver(queueMeasure);
+  const childObserver = new MutationObserver(queueMeasure);
 
-  // Page scroll -> list scroll
+  // How far the filters have slid away: the list's scroll distance, up to their height
   const follow = () => {
-    if (!table || !table.isConnected) return;
-    const top = Math.min(scrollable, Math.max(0, window.scrollY - pinnedAt));
-    if (top !== lastTop) {
-      lastTop = top;
-      table.scrollTop = top;
+    if (!table || !screen) return;
+    const c = Math.min(hdr, rawTop());
+    if (c !== lastCollapse) {
+      lastCollapse = c;
+      screen.style.setProperty('--fx-collapse', String(c));
     }
   };
 
-  addEventListener('scroll', follow, { passive: true });
   addEventListener('resize', queueMeasure);
-  // Picks the list up when the page is entered or re-created, and re-measures after filters or tabs change the layout
+  // Picks the page up when it is entered or re-created
   setInterval(() => {
-    if (!document.querySelector(ROOT)) return (table = null);
+    const present = document.querySelector(ROOT);
+    if (!present) {
+      document.documentElement.removeAttribute('data-fx-players');
+      table = null;
+      return;
+    }
     if (!table || !table.isConnected) queueMeasure();
   }, 500);
   queueMeasure();
