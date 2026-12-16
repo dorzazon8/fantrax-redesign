@@ -16,12 +16,13 @@
 
   const leagueId = () => location.pathname.match(/league\/(\w+)/)?.[1];
   const matchupId = () => new URLSearchParams(location.search).get('matchupId');
+  const periodParam = () => location.pathname.match(/;period=(\d+)/)?.[1] ?? '';
   const dateParam = () => location.pathname.match(/;date=([\d-]+)/)?.[1] ?? '';
   const teamIdOf = (header) => header.querySelector('a[href*="teamId="]')?.getAttribute('href').match(/teamId=(\w+)/)?.[1];
   const isDayView = () =>
     document.querySelector('app-league-livescoring pill-group[aria-label="Timeframes"] button')?.classList.contains('mat-sport') ?? false;
 
-  const fetchScores = async (id, date) => {
+  const fetchScores = async (id, date, period) => {
     const data = {
       sppId: '-1',
       mobileMatchupView: true,
@@ -33,6 +34,7 @@
       viewType: '2',
       newView: true,
       ...(date && { date }),
+      ...(period && { period }),
     };
     const res = await fetch(`/fxpa/req?leagueId=${leagueId()}`, {
       method: 'POST',
@@ -55,13 +57,13 @@
     return { scores, matchups, games };
   };
 
-  const refresh = async (id, date) => {
-    const key = `${id}|${date}`;
+  const refresh = async (id, date, period) => {
+    const key = `${id}|${date}|${period}`;
     const hit = cache.get(key);
     if (pending.has(key) || (hit && Date.now() - hit.at < REFRESH_MS)) return;
     pending.add(key);
     try {
-      const result = await fetchScores(id, date);
+      const result = await fetchScores(id, date, period);
       cache.set(key, { at: Date.now(), ...result });
       schedule();
     } catch {
@@ -86,10 +88,11 @@
     const id = matchupId();
     if (!id) return;
     const date = dateParam();
-    refresh(id, date);
-    const hit = cache.get(`${id}|${date}`);
+    const period = periodParam();
+    refresh(id, date, period);
+    const hit = cache.get(`${id}|${date}|${period}`);
     window.__fxWeekGames = hit?.games ?? {};
-    window.__fxWeekGamesKey = `${id}|${date}`;
+    window.__fxWeekGamesKey = `${id}|${date}|${period}`;
     if (!hit || !isDayView()) return;
 
     for (const header of document.querySelectorAll(HEADERS)) {

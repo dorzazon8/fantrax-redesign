@@ -7,37 +7,42 @@
 
   const ITEMS = '.livescoring-swipe-matchups__item:not(:has(> .livescoring-swipe-matchups__team > h2))';
   const leagueId = () => location.pathname.match(/league\/(\w+)/)?.[1];
-  const cache = new Map(); // matchupId -> [[away, home], ...] of team names, or 'loading'
+  const dateParam = () => location.pathname.match(/;date=([\d-]+)/)?.[1] ?? '';
+  const periodParam = () => location.pathname.match(/;period=(\d+)/)?.[1] ?? '';
+  const cache = new Map(); // `${matchupId}|${date}` -> [[away, home], ...] of team names, or 'loading'
 
-  const load = async (matchupId) => {
-    cache.set(matchupId, 'loading');
+  const load = async (matchupId, date, period) => {
+    const key = `${matchupId}|${date}|${period}`;
+    cache.set(key, 'loading');
     try {
       const res = await fetch(`/fxpa/req?leagueId=${leagueId()}`, {
         method: 'POST',
         headers: { 'content-type': 'text/plain' },
         body: JSON.stringify({
-          msgs: [{ method: 'getLiveScoringStats', data: { mobileMatchupView: true, matchupId, teamId: 'ALL', layout: 'DETAILED', mainView: 'SUMMARY', mobileView: 'MATCHUPS', newView: true, sppId: '-1', viewType: '2' } }],
+          msgs: [{ method: 'getLiveScoringStats', data: { mobileMatchupView: true, matchupId, teamId: 'ALL', layout: 'DETAILED', mainView: 'SUMMARY', mobileView: 'MATCHUPS', newView: true, sppId: '-1', viewType: '2', ...(date && { date }), ...(period && { period }) } }],
           uiv: 3,
           refUrl: location.href,
         }),
       });
       const data = (await res.json()).responses?.[0]?.data;
       const names = Object.fromEntries((data?.fantasyTeams ?? []).map((t) => [t.id, t.shortName || t.name]));
-      cache.set(matchupId, (data?.matchups ?? []).map((m) => m.split('_').map((id) => names[id] ?? '')));
+      cache.set(key, (data?.matchups ?? []).map((m) => m.split('_').map((id) => names[id] ?? '')));
     } catch {
-      cache.delete(matchupId);
+      cache.delete(key);
     }
     sync();
   };
 
   const sync = () => {
-    const items = [...document.querySelectorAll(ITEMS)];
+    const items = [...document.querySelectorAll(ITEMS)].filter((item) => item.querySelector(':scope > .livescoring-swipe-matchups__team'));
     if (!items.length) return;
     const matchupId = new URLSearchParams(location.search).get('matchupId');
     if (!matchupId) return;
-    const pairs = cache.get(matchupId);
+    const date = dateParam();
+    const period = periodParam();
+    const pairs = cache.get(`${matchupId}|${date}|${period}`);
     if (!pairs) {
-      load(matchupId);
+      load(matchupId, date, period);
       return;
     }
     if (pairs === 'loading') return;

@@ -310,7 +310,8 @@
     headers.forEach((header, i) => {
       const teamId = header.querySelector('a[href*="teamId="]')?.getAttribute('href').match(/teamId=(\w+)/)?.[1];
       const date = location.pathname.match(/;date=([\d-]+)/)?.[1] ?? '';
-      const key = `${lastMatchupId}|${date}`;
+      const period = location.pathname.match(/;period=(\d+)/)?.[1] ?? '';
+      const key = `${lastMatchupId}|${date}|${period}`;
       const info = window.__fxWeekGamesKey === key ? window.__fxWeekGames?.[teamId] : null;
       const settled = window.__fxEffSettled === key;
       const raw = settled ? window.__fxGames?.[teamId] : null;

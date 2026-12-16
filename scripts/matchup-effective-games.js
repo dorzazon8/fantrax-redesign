@@ -23,6 +23,7 @@
 
   const leagueId = () => location.pathname.match(/league\/(\w+)/)?.[1];
   const matchupId = () => new URLSearchParams(location.search).get('matchupId');
+  const periodParam = () => location.pathname.match(/;period=(\d+)/)?.[1] ?? '';
   const dateParam = () => location.pathname.match(/;date=([\d-]+)/)?.[1] ?? '';
   const isoDay = (t) => new Date(t).toISOString().slice(0, 10);
 
@@ -120,11 +121,11 @@
 
   const schedule = (teamId) => ({ method: 'getTeamRosterInfo', data: { leagueId: leagueId(), scoringCategoryType: '1', teamId, view: 'SCHEDULE_PERIOD' } });
 
-  const compute = async (id, date) => {
+  const compute = async (id, date, periodNo) => {
     const teamIds = id.split('_');
     const needBase = base == null;
     const [[period], [first], ...sched] = await Promise.all([
-      call([stats(id, { sppId: '-1', viewType: '2', ...(date && { date }) })]),
+      call([stats(id, { sppId: '-1', viewType: '2', ...(date && { date }), ...(periodNo && { period: periodNo }) })]),
       needBase ? call([roster(teamIds[0], { period: '1' })]) : [],
       ...teamIds.map((t) => call([schedule(t)])),
     ]);
@@ -181,13 +182,13 @@
     return { at: Date.now(), games };
   };
 
-  const refresh = async (id, date) => {
-    const key = `${id}|${date}`;
+  const refresh = async (id, date, period) => {
+    const key = `${id}|${date}|${period}`;
     const hit = cache.get(key);
     if (pending.has(key) || (hit && Date.now() - hit.at < REFRESH_MS)) return;
     pending.add(key);
     try {
-      const result = await compute(id, date);
+      const result = await compute(id, date, period);
       cache.set(key, result ?? { at: Date.now(), games: hit?.games ?? {} });
     } catch {
       cache.set(key, { at: Date.now(), games: hit?.games ?? {} });
@@ -201,11 +202,12 @@
     const id = matchupId();
     if (!id || !document.querySelector('app-league-livescoring') || document.hidden) return;
     const date = dateParam();
-    const key = `${id}|${date}`;
+    const period = periodParam();
+    const key = `${id}|${date}|${period}`;
     const entry = cache.get(key);
     window.__fxGames = entry?.games ?? {};
     window.__fxEffSettled = entry ? key : null;
-    refresh(id, date);
+    refresh(id, date, period);
   };
   setInterval(tick, 2000);
   tick();
