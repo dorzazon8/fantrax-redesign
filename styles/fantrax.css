@@ -4827,21 +4827,19 @@ app-league-warriors league-warriors-stats-table .i-table {
   flex: 1;
   min-height: 0;
 }
-/* Room for the filters at the start of the list: the column titles then stick at the top once it scrolls up, and the
-   rows (positioned by Fantrax from the top of the list) are moved down by the same amount */
-app-league-warriors league-warriors-stats-table .i-table::before {
-  content: '';
-  display: block;
-  grid-column: 1 / -1;
-  height: var(--fx-hdr, 0px);
+/* Fantrax scrolls the list body (.i-table__body); the column titles sit outside it. The body keeps room at its start
+   for the filters (--fx-hdr) and the titles (--fx-hh): the titles float over it, slide up with the filters and then
+   stay at the top, and the rows (positioned by Fantrax from the top of the body) are moved down by the same amount */
+app-league-warriors league-warriors-stats-table .i-table--scroll-body > .i-table__header {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  transform: translate(calc(-1 * var(--i-table-scroll-left, 0px)), calc(var(--fx-hdr, 0px) - var(--fx-collapse, 0) * 1px));
+}
+app-league-warriors league-warriors-stats-table .i-table--scroll-body > .i-table__body::before {
+  height: calc(var(--i-table-rows-height, 0px) + var(--fx-hdr, 0px) + var(--fx-hh, 0px));
 }
 app-league-warriors league-warriors-stats-table .i-table__body .i-table__row {
-  margin-top: var(--fx-hdr, 0px);
-}
-/* Clearance for the floating nav bar after the last row */
-app-league-warriors league-warriors-stats-table .i-table::after {
-  content: '';
-  display: block;
-  grid-column: 1 / -1;
-  height: 96px;
+  margin-top: calc(var(--fx-hdr, 0px) + var(--fx-hh, 0px));
 }
