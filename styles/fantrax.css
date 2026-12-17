@@ -4837,6 +4837,12 @@ app-league-warriors league-warriors-stats-table .i-table--scroll-body > .i-table
   z-index: 3;
   transform: translate(calc(-1 * var(--i-table-scroll-left, 0px)), calc(var(--fx-hdr, 0px) - var(--fx-collapse, 0) * 1px));
 }
+/* The titles row is shifted by the sideways scroll as a whole, so its name cell is shifted back to stay over the name column */
+app-league-warriors league-warriors-stats-table .i-table--scroll-body > .i-table__header > .i-table__cell--sticky-left {
+  position: relative;
+  z-index: 4;
+  transform: translateX(var(--i-table-scroll-left, 0px));
+}
 app-league-warriors league-warriors-stats-table .i-table--scroll-body > .i-table__body::before {
   height: calc(var(--i-table-rows-height, 0px) + var(--fx-hdr, 0px) + var(--fx-hh, 0px));
 }

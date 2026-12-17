@@ -1,11 +1,11 @@
-// Roster page: hides the "Min/Max" and "Schedule - Week" (a subset of "Schedule - Full") tabs and shortens "Schedule - Full"
+// Roster page: hides the "Min/Max", "Service Time" and "Schedule - Week" (a subset of "Schedule - Full") tabs and shortens "Schedule - Full"
 // to "Schedule". Angular owns the tab buttons, so a button only gets a data-fx-hide / data-fx-label attribute
 // (display: none / the label drawn by CSS) instead of being changed.
 (() => {
   if (window.__fxRosterTabs) return;
   window.__fxRosterTabs = true;
 
-  const HIDDEN = new Set(['min/max', 'schedule-week']);
+  const HIDDEN = new Set(['min/max', 'servicetime', 'schedule-week']);
   const LABELS = { 'schedule-full': 'Schedule' };
 
   const sync = () => {

@@ -5,8 +5,8 @@
   if (window.__fxPlayersColumns) return;
   window.__fxPlayersColumns = true;
 
-  const ALWAYS_HIDDEN = new Set(['Rk', 'Sta']);
-  const TAB_HIDDEN = new Set(['Score', 'Ros']);
+  const ALWAYS_HIDDEN = new Set(['rk', 'sta']);
+  const TAB_HIDDEN = new Set(['score', 'ros']);
   const HIDE_ON_TABS = new Set(['Stats', 'Schedule']);
 
   const setAttr = (el, name, value) => {
@@ -42,12 +42,12 @@
     if (!header) return;
 
     const tabHidden = HIDE_ON_TABS.has(document.querySelector(':is(app-league-players, app-league-warriors) .tabs__item--selected')?.textContent.trim() ?? '');
-    const labels = [...header.children].map((c) => c.textContent.trim());
+    const labels = [...header.children].map((c) => c.textContent.trim().toLowerCase());
     // Only the "+/-" right after Ros is Ros's change; the Schedule tab has a second +/- that belongs to another column
     const hiddenIdx = labels.flatMap((l, i) =>
-      ALWAYS_HIDDEN.has(l) || (tabHidden && (TAB_HIDDEN.has(l) || (l === '+/-' && labels[i - 1] === 'Ros'))) ? [i] : [],
+      ALWAYS_HIDDEN.has(l) || (tabHidden && (TAB_HIDDEN.has(l) || (l === '+/-' && labels[i - 1] === 'ros'))) ? [i] : [],
     );
-    const staIdx = labels.indexOf('Sta');
+    const staIdx = labels.indexOf('sta');
     syncPagerRange(labels);
 
     [...header.children].forEach((c, i) => setAttr(c, 'data-fx-hide', hiddenIdx.includes(i) ? '' : null));

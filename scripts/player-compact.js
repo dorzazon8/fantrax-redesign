@@ -8,6 +8,8 @@
 
   const ENTER = 30;
   const LEAVE = 6;
+  // The folding of the player block makes the stats shift by about this much, which the way back has to allow for
+  const FOLD_SHIFT = 56;
   const ANIMATION_MS = 350;
 
   const PAGES = [
@@ -40,8 +42,19 @@
         const page = el.closest(root);
         if (!page) continue;
         const compact = page.hasAttribute('data-fx-compact');
-        if (!compact && el.scrollLeft > ENTER) page.setAttribute('data-fx-compact', '');
-        else if (compact && el.scrollLeft < LEAVE) page.removeAttribute('data-fx-compact');
+        let enter = ENTER;
+        let leave = LEAVE;
+        if (root.includes('app-league-players')) {
+          // Players: the photo folds away once the whole Opp column has scrolled under the player block
+          const opp = [...page.querySelectorAll('.i-table__header > .i-table__cell')].find((c) => /^opp$/i.test(c.textContent.trim()));
+          const w = opp?.getBoundingClientRect().width;
+          if (w) {
+            enter = w;
+            leave = Math.max(LEAVE, w - FOLD_SHIFT);
+          }
+        }
+        if (!compact && el.scrollLeft > enter) page.setAttribute('data-fx-compact', '');
+        else if (compact && el.scrollLeft < leave) page.removeAttribute('data-fx-compact');
         else return;
         if (root === 'app-league-livescoring') trackScrollableWidth(page);
         return;
