@@ -1,5 +1,6 @@
 // Bundles styles/fantrax.css + scripts/*.js into one userscript for iOS Safari
 // (Userscripts app / Tampermonkey). Usage: node build.mjs -> dist/fantrax-redesign.user.js
+// FX_CHANNEL=dev and FX_UPDATE_URL build the dev-preview variant.
 import { readFileSync, readdirSync, mkdirSync, writeFileSync } from 'node:fs';
 
 const css = readFileSync('styles/fantrax.css', 'utf8');
