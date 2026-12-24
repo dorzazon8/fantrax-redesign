@@ -4849,3 +4849,13 @@ app-league-warriors league-warriors-stats-table .i-table--scroll-body > .i-table
 app-league-warriors league-warriors-stats-table .i-table__body .i-table__row {
   margin-top: calc(var(--fx-hdr, 0px) + var(--fx-hh, 0px));
 }
+/* League page: hide Fantrax's default header banner. A commissioner's own header image (no --default class) stays. */
+app-league-home league-header.league-header--default {
+  display: none !important;
+}
+/* Phones: the wrapper's other child (league logo) is hidden at this width, so drop the empty wrapper and its gap */
+@media (max-width: 1019px) {
+  app-league-home .league-home-header-group:not(:has(> league-header:not(.league-header--default))) {
+    display: none !important;
+  }
+}
