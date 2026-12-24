@@ -28,6 +28,16 @@ node apply.mjs             # inject styles/ and scripts/ into the running page
 node build.mjs             # bundle dist/fantrax-redesign.user.js
 ```
 
+### Preview on iPhone
+
+Push changes to the `dev` branch. GitHub Actions publishes a development userscript at:
+
+`https://dorzazon8.github.io/fantrax-redesign/fantrax-redesign.user.js`
+
+Install that URL in Safari's Userscripts extension. The dev script is named **Fantrax Mobile Redesign (Dev)** and updates from the same URL after each successful deployment. Wait for the **Publish dev userscript** workflow to finish, then check for updates in Userscripts and reload Fantrax. Disable the production userscript while testing so both versions do not run at once.
+
+The preview is public because this repository is public. Production userscript releases remain unchanged and continue to publish only from version tags.
+
 Android app: `android/` (plain WebView, no framework). Build with `cd android && ./gradlew assembleDebug`; `android/dev-emulator.sh` boots an emulator and installs it.
 
 ## Release

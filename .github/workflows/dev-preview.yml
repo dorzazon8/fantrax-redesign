@@ -1,0 +1,54 @@
+name: Publish dev userscript
+
+on:
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dev-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build dev userscript
+        run: |
+          FX_CHANNEL=dev \
+          FX_VERSION="0.0.${GITHUB_RUN_NUMBER}" \
+          FX_UPDATE_URL="https://dorzazon8.github.io/fantrax-redesign/fantrax-redesign.user.js" \
+          node build.mjs
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy dev userscript
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -10,15 +10,18 @@ const scripts = readdirSync('scripts')
 
 const REPO = 'dorzazon8/fantrax-redesign';
 const releaseUrl = `https://github.com/${REPO}/releases/latest/download/fantrax-redesign.user.js`;
-// CI passes FX_VERSION (from the git tag); local builds fall back to the date.
+const isDev = process.env.FX_CHANNEL === 'dev';
+const name = isDev ? 'Fantrax Mobile Redesign (Dev)' : 'Fantrax Mobile Redesign';
+const updateUrl = process.env.FX_UPDATE_URL ?? releaseUrl;
+// CI passes FX_VERSION for release and dev builds; local builds fall back to the date.
 const version = process.env.FX_VERSION ?? new Date().toISOString().slice(0, 10).replaceAll('-', '.');
 
 const out = `// ==UserScript==
-// @name         Fantrax Mobile Redesign
+// @name         ${name}
 // @description  Cleaner Fantrax NBA mobile UI
 // @version      ${version}
-// @updateURL    ${releaseUrl}
-// @downloadURL  ${releaseUrl}
+// @updateURL    ${updateUrl}
+// @downloadURL  ${updateUrl}
 // @match        https://www.fantrax.com/*
 // @run-at       document-end
 // @grant        none
