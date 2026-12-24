@@ -42,7 +42,6 @@ Android app: `android/` (plain WebView, no framework). Build with `cd android &&
 
 ## Release
 
-1. Push a tag: `git tag v1.2.0 && git push origin v1.2.0`.
-2. GitHub Actions builds the userscript and a signed APK and attaches both to the release.
+Merging changes to `styles/`, `scripts/`, `android/` or `build.mjs` into `main` publishes a release automatically: GitHub Actions bumps the patch version of the latest tag, builds the userscript and a signed APK, and attaches both to the new release. For a minor or major bump, push a tag yourself (`git tag v1.3.0 && git push origin v1.3.0`).
 
 Required repository secrets: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`. Keep a backup of the keystore: an APK signed with a different key cannot update an installed one.

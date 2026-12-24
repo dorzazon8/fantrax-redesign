@@ -4,6 +4,18 @@ on:
   push:
     tags:
       - 'v[0-9]+.[0-9]+.[0-9]+'
+    branches:
+      - main
+    paths:
+      - 'styles/**'
+      - 'scripts/**'
+      - 'android/**'
+      - 'build.mjs'
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -13,6 +25,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Resolve version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            TAG="$GITHUB_REF_NAME"
+          else
+            LATEST=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
+            IFS=. read -r MAJOR MINOR PATCH <<< "${LATEST#v}"
+            TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
+          fi
+          echo "FX_TAG=$TAG" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
         with:
@@ -24,7 +49,7 @@ jobs:
           java-version: 17
 
       - name: Build userscript
-        run: FX_VERSION="${GITHUB_REF_NAME#v}" node build.mjs
+        run: FX_VERSION="${FX_TAG#v}" node build.mjs
 
       - name: Prepare signing key
         run: |
@@ -33,7 +58,7 @@ jobs:
 
       - name: Build signed APK
         working-directory: android
-        run: ./gradlew assembleRelease -PfxVersionName="${GITHUB_REF_NAME#v}"
+        run: ./gradlew assembleRelease -PfxVersionName="${FX_TAG#v}"
         env:
           FX_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           FX_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -43,7 +68,7 @@ jobs:
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk fantrax-redesign.apk
           cp dist/fantrax-redesign.user.js fantrax-redesign.user.js
-          gh release create "$GITHUB_REF_NAME" fantrax-redesign.apk fantrax-redesign.user.js \
-            --title "$GITHUB_REF_NAME" --generate-notes
+          gh release create "$FX_TAG" fantrax-redesign.apk fantrax-redesign.user.js \
+            --target "$GITHUB_SHA" --title "$FX_TAG" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
